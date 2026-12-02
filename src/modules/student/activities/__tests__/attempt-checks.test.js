@@ -14,11 +14,13 @@ import { describe, it } from "node:test";
 import {
   checksStorageKey,
   fromStoredChecks,
+  matchingCheck,
   normalizeAnswer,
   toStoredChecks,
 } from "../utils/attempt-checks.js";
 
 const CORRECT = {
+  answer: "72",
   isCorrect: true,
   attemptsForQuestion: 2,
   feedback: "Two negative factors make a positive product.",
@@ -69,6 +71,12 @@ describe("toStoredChecks", () => {
     assert.deepEqual(toStoredChecks({ q1: CORRECT }, { q1: "  " }), {});
   });
 
+  it("never shows or saves a late verdict for a different answer", () => {
+    assert.equal(matchingCheck(CORRECT, "-72"), null);
+    assert.deepEqual(toStoredChecks({ q1: CORRECT }, { q1: "-72" }), {});
+    assert.equal(matchingCheck(CORRECT, 72), CORRECT);
+  });
+
   it("survives being given nothing", () => {
     assert.deepEqual(toStoredChecks(null, null), {});
     assert.deepEqual(toStoredChecks({ q1: null }, { q1: "72" }), {});
@@ -81,6 +89,7 @@ describe("fromStoredChecks", () => {
 
     assert.deepEqual(fromStoredChecks(stored, { q1: "72" }), {
       q1: {
+        answer: "72",
         isCorrect: true,
         attemptsForQuestion: 2,
         feedback: "Two negative factors make a positive product.",
@@ -91,7 +100,7 @@ describe("fromStoredChecks", () => {
 
   it("keeps an incorrect verdict as incorrect", () => {
     const stored = toStoredChecks(
-      { q1: { isCorrect: false, attemptsForQuestion: 1, feedback: "Check the signs." } },
+      { q1: { answer: "-72", isCorrect: false, attemptsForQuestion: 1, feedback: "Check the signs." } },
       { q1: "-72" },
     );
 
@@ -123,7 +132,7 @@ describe("fromStoredChecks", () => {
 
   it("round-trips an attempt where only some answers were checked", () => {
     const answers = { q1: "72", q2: "8", q3: "" };
-    const checks = { q1: CORRECT, q2: { isCorrect: false, attemptsForQuestion: 1 } };
+    const checks = { q1: CORRECT, q2: { answer: "8", isCorrect: false, attemptsForQuestion: 1 } };
 
     const restored = fromStoredChecks(toStoredChecks(checks, answers), answers);
 

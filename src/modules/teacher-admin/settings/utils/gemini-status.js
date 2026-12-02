@@ -1,7 +1,7 @@
 /**
- * The Groq part of the settings reply, read without assuming anything.
+ * The Gemini part of the settings reply, read without assuming anything.
  *
- * Groq is on only when two separate things are true: the server has it
+ * Gemini is on only when two separate things are true: the server has it
  * switched on (a deployment value in `.env`, which this screen can neither see
  * nor change), and the classroom setting a Teacher/Administrator controls
  * here. The reply reports both, and this keeps them apart so the screen can
@@ -12,32 +12,32 @@
  */
 
 /** The three states a teacher is shown. */
-export const GROQ_STATUS = Object.freeze({
+export const GEMINI_STATUS = Object.freeze({
   ENABLED: "enabled",
   DISABLED: "disabled",
   UNAVAILABLE: "unavailable",
 });
 
-const STATUS_VALUES = new Set(Object.values(GROQ_STATUS));
+const STATUS_VALUES = new Set(Object.values(GEMINI_STATUS));
 
 /**
  * @param {object|null|undefined} data - The `data` of GET /teacher-admin/settings
  * @returns {{serverConfigured: boolean, classroomEnabled: boolean, status: string, model: string|null}}
  */
-export function readGroqStatus(data) {
-  const groq = data?.groq && typeof data.groq === "object" ? data.groq : {};
+export function readGeminiStatus(data) {
+  const gemini = data?.gemini && typeof data.gemini === "object" ? data.gemini : {};
 
-  const serverConfigured = groq.server === "configured";
-  const classroomEnabled = groq.classroom_enabled === true;
+  const serverConfigured = gemini.server === "configured";
+  const classroomEnabled = gemini.classroom_enabled === true;
 
-  let status = STATUS_VALUES.has(groq.status) ? groq.status : null;
+  let status = STATUS_VALUES.has(gemini.status) ? gemini.status : null;
   if (!status) {
-    if (!serverConfigured) status = GROQ_STATUS.UNAVAILABLE;
-    else status = classroomEnabled ? GROQ_STATUS.ENABLED : GROQ_STATUS.DISABLED;
+    if (!serverConfigured) status = GEMINI_STATUS.UNAVAILABLE;
+    else status = classroomEnabled ? GEMINI_STATUS.ENABLED : GEMINI_STATUS.DISABLED;
   }
 
-  const model = serverConfigured && typeof groq.model === "string" && groq.model.trim()
-    ? groq.model.trim()
+  const model = serverConfigured && typeof gemini.model === "string" && gemini.model.trim()
+    ? gemini.model.trim()
     : null;
 
   return { serverConfigured, classroomEnabled, status, model };
@@ -47,36 +47,37 @@ export function readGroqStatus(data) {
  * The status after the classroom setting has been changed here, without
  * waiting for another read: the server half cannot have moved.
  *
- * @param {ReturnType<typeof readGroqStatus>} current
+ * @param {ReturnType<typeof readGeminiStatus>} current
  * @param {boolean} classroomEnabled
  */
 export function withClassroomSetting(current, classroomEnabled) {
-  let status = GROQ_STATUS.UNAVAILABLE;
+  let status = GEMINI_STATUS.UNAVAILABLE;
   if (current.serverConfigured) {
-    status = classroomEnabled ? GROQ_STATUS.ENABLED : GROQ_STATUS.DISABLED;
+    status = classroomEnabled ? GEMINI_STATUS.ENABLED : GEMINI_STATUS.DISABLED;
   }
   return { ...current, classroomEnabled, status };
 }
 
 /** What the teacher reads for each state. */
-export const GROQ_STATUS_TEXT = Object.freeze({
-  [GROQ_STATUS.ENABLED]: {
+export const GEMINI_STATUS_TEXT = Object.freeze({
+  [GEMINI_STATUS.ENABLED]: {
     label: "Enabled",
     detail: "Optional AI suggestions can be requested.",
   },
-  [GROQ_STATUS.DISABLED]: {
+  [GEMINI_STATUS.DISABLED]: {
     label: "Disabled",
     detail: "Turned off for this school. No AI suggestions are requested.",
   },
-  [GROQ_STATUS.UNAVAILABLE]: {
+  [GEMINI_STATUS.UNAVAILABLE]: {
     label: "Unavailable",
-    detail: "Groq is not set up on the server, so no AI suggestions can be requested.",
+    detail: "Gemini is not set up on the server, so no AI suggestions can be requested.",
   },
 });
 
 const SETTING_NAMES = {
   "thresholds.activity_pass_percentage": "Default activity pass threshold",
   "intervention.unsuccessful_attempts": "Intervention alert trigger",
+  "features.ai_advisory": "AI suggestions",
   "features.groq_advisory": "AI suggestions",
   "features.groq_enabled": "AI suggestions",
   "features.groq_feedback_enabled": "AI suggestions",

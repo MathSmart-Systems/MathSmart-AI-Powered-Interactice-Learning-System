@@ -34,7 +34,7 @@ describe("settings api client", () => {
     const mockData = {
       thresholds: { activity_pass_percentage: 75 },
       intervention: { unsuccessful_attempts: 2 },
-      groq: { enabled: true, model: "groq/compound-mini" },
+      gemini: { enabled: true, model: "gemini/compound-mini" },
     };
 
     const mockFetch = async (url, options) => {
@@ -59,10 +59,10 @@ describe("settings api client", () => {
     assert.equal(result.ok, true);
     assert.equal(result.status, 200);
     assert.deepEqual(result.data, mockData);
-    assert.equal(result.data.groq.model, "groq/compound-mini");
+    assert.equal(result.data.gemini.model, "gemini/compound-mini");
   });
 
-  it("sends PATCH /teacher-admin/settings with features.groq_advisory", async () => {
+  it("sends PATCH /teacher-admin/settings with features.ai_advisory", async () => {
     let capturedBody = null;
     const mockFetch = async (url, options) => {
       assert.equal(url, `${BASE}/teacher-admin/settings`);
@@ -71,7 +71,7 @@ describe("settings api client", () => {
       return {
         ok: true,
         status: 200,
-        text: async () => JSON.stringify({ data: { "features.groq_advisory": true } }),
+        text: async () => JSON.stringify({ data: { "features.ai_advisory": true } }),
         headers: new Map(),
       };
     };
@@ -84,11 +84,11 @@ describe("settings api client", () => {
 
     const result = await client.request("/teacher-admin/settings", {
       method: "PATCH",
-      body: { settings: { "features.groq_advisory": true } },
+      body: { settings: { "features.ai_advisory": true } },
     });
 
     assert.equal(result.ok, true);
-    assert.deepEqual(capturedBody, { settings: { "features.groq_advisory": true } });
+    assert.deepEqual(capturedBody, { settings: { "features.ai_advisory": true } });
   });
 
   it("sends audit events query request with action filter", async () => {

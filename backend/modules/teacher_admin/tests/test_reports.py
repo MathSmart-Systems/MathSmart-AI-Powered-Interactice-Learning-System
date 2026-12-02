@@ -1,4 +1,4 @@
-"""Reports & Analytics: the filtered overview, and its optional Groq summary.
+"""Reports & Analytics: the filtered overview, and its optional Gemini summary.
 
 The overview is deterministic, so these tests hold it to the database's
 figures, to one set of filters bound the same way into every statement, and
@@ -7,7 +7,7 @@ learners.
 
 The summary is advisory. It is asked for, never automatic; it is built from
 aggregates the server reads itself; it comes back short and structured with
-no provider, model or time; and every way Groq can fail leaves a 503 behind,
+no provider, model or time; and every way Gemini can fail leaves a 503 behind,
 with the report itself untouched.
 """
 
@@ -36,7 +36,7 @@ ACTIVITY = "as assessments_scored"
 MISSED = "app.report_question_misses"
 CASES = "as median_days_to_resolve"
 WATCH = "count(*) over ()"
-GATE = "app.groq_advisory_enabled()"
+GATE = "app.ai_advisory_enabled()"
 
 SUMMARY_ROW = {
     "learner_count": 7,
@@ -265,11 +265,11 @@ def test_a_learner_cannot_read_the_report():
 
 
 # ---------------------------------------------------------------------------
-# The optional Groq summary
+# The optional Gemini summary
 # ---------------------------------------------------------------------------
 
 
-class FakeGroq:
+class FakeGemini:
     def __init__(self, *, text=None, enabled=True):
         self.text = text
         self._enabled = enabled
@@ -280,37 +280,37 @@ class FakeGroq:
         return self._enabled
 
     async def advise(self, *, purpose, evidence, **shape):
-        from modules.shared.groq_adapter import AdvisoryResult
+        from modules.shared.gemini_adapter import AdvisoryResult
 
         self.calls.append({"purpose": purpose, "evidence": evidence, **shape})
         if self.text is None:
             return None
         return AdvisoryResult(
             text=self.text,
-            provider="groq",
+            provider="gemini",
             model="a-configured-model",
             generated_at=datetime.now(UTC),
             confidence=None,
         )
 
 
-def summary_client(groq, *, connection=None, server_enabled=True):
+def summary_client(gemini, *, connection=None, server_enabled=True):
     from fastapi.testclient import TestClient
     from pydantic import SecretStr
 
     from app.main import create_app
 
     settings = fake_settings()
-    settings.groq_enabled = server_enabled
+    settings.gemini_enabled = server_enabled
     if server_enabled:
-        settings.groq_model = "a-configured-model"
-        settings.groq_api_key = SecretStr("gsk_test")
+        settings.gemini_model = "a-configured-model"
+        settings.gemini_api_key = SecretStr("gsk_test")
     application = create_app(
         settings=settings,
         token_verifier=FakeVerifier(),
         database=FakeDatabase(connection or report_connection()),
         session_gateway=FakeSessionGateway(),
-        groq=groq,
+        gemini=gemini,
     )
     return TestClient(application, raise_server_exceptions=False)
 
@@ -330,8 +330,8 @@ STRUCTURED = (
 
 
 def test_a_summary_comes_back_structured_and_without_provenance():
-    groq = FakeGroq(text=STRUCTURED)
-    response = summarise(summary_client(groq))
+    gemini = FakeGemini(text=STRUCTURED)
+    response = summarise(summary_client(gemini))
 
     assert response.status_code == 200
     data = response.json()["data"]
@@ -341,15 +341,15 @@ def test_a_summary_comes_back_structured_and_without_provenance():
     assert data["patterns"] == ["5 of 7 answers chose 4 : 3, reversing the order of the ratio."]
     assert len(data["actions"]) == 2
     body = response.text.lower()
-    for leaked in ("groq", "a-configured-model", "generated_at", "provider", "confidence"):
+    for leaked in ("gemini", "a-configured-model", "generated_at", "provider", "confidence"):
         assert leaked not in body
 
 
 def test_the_summary_evidence_is_aggregate_and_names_no_learner():
-    groq = FakeGroq(text=STRUCTURED)
-    summarise(summary_client(groq))
+    gemini = FakeGemini(text=STRUCTURED)
+    summarise(summary_client(gemini))
 
-    (call,) = groq.calls
+    (call,) = gemini.calls
     evidence = str(call["evidence"])
     assert "Ana Dela Cruz" not in evidence
     assert "DEMO-LRN-0001" not in evidence
@@ -359,46 +359,46 @@ def test_the_summary_evidence_is_aggregate_and_names_no_learner():
 
 
 def test_the_request_cannot_supply_its_own_figures():
-    response = summarise(summary_client(FakeGroq(text=STRUCTURED)), {"average_current": 99})
+    response = summarise(summary_client(FakeGemini(text=STRUCTURED)), {"average_current": 99})
     assert response.status_code == 422
 
 
 def test_prose_is_accepted_and_markdown_is_removed():
-    groq = FakeGroq(text="## Summary\n**Most learners** are developing. Try [this](http://x.y).")
-    data = summarise(summary_client(groq)).json()["data"]
+    gemini = FakeGemini(text="## Summary\n**Most learners** are developing. Try [this](http://x.y).")
+    data = summarise(summary_client(gemini)).json()["data"]
     assert "**" not in data["overview"] and "#" not in data["overview"]
     assert "http" not in str(data)
 
 
 def test_a_long_reply_is_held_to_one_hundred_and_fifty_words():
     long = " ".join(["Learners are still developing ratio understanding."] * 60)
-    data = summarise(summary_client(FakeGroq(text=long))).json()["data"]
+    data = summarise(summary_client(FakeGemini(text=long))).json()["data"]
     parts = [data["overview"], *data["patterns"], *data["actions"]]
     total = sum(len(part.split()) for part in parts)
     assert total <= 150
 
 
-def test_every_groq_failure_is_the_same_503():
+def test_every_gemini_failure_is_the_same_503():
     cases = [
-        summary_client(FakeGroq(text=None)),  # timeout, rate limit or malformed body
-        summary_client(FakeGroq(text="   ")),  # nothing readable
-        summary_client(FakeGroq(text=STRUCTURED, enabled=False), server_enabled=False),
+        summary_client(FakeGemini(text=None)),  # timeout, rate limit or malformed body
+        summary_client(FakeGemini(text="   ")),  # nothing readable
+        summary_client(FakeGemini(text=STRUCTURED, enabled=False), server_enabled=False),
         summary_client(
-            FakeGroq(text=STRUCTURED), connection=report_connection(**{GATE: False})
+            FakeGemini(text=STRUCTURED), connection=report_connection(**{GATE: False})
         ),  # the classroom setting is off
     ]
     for client in cases:
         response = summarise(client)
         assert response.status_code == 503
-        assert response.json()["error"]["code"] == "groq_assistance_unavailable"
+        assert response.json()["error"]["code"] == "ai_assistance_unavailable"
 
 
-def test_the_classroom_setting_off_means_groq_is_never_asked():
-    groq = FakeGroq(text=STRUCTURED)
-    summarise(summary_client(groq, connection=report_connection(**{GATE: False})))
-    assert groq.calls == []
+def test_the_classroom_setting_off_means_gemini_is_never_asked():
+    gemini = FakeGemini(text=STRUCTURED)
+    summarise(summary_client(gemini, connection=report_connection(**{GATE: False})))
+    assert gemini.calls == []
 
 
-def test_the_report_itself_does_not_depend_on_groq():
-    client = summary_client(FakeGroq(text=None), connection=report_connection(**{GATE: False}))
+def test_the_report_itself_does_not_depend_on_gemini():
+    client = summary_client(FakeGemini(text=None), connection=report_connection(**{GATE: False}))
     assert overview(client).status_code == 200

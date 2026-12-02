@@ -1,5 +1,5 @@
 /**
- * The Groq status and the email change, read and worded without guessing.
+ * The Gemini status and the email change, read and worded without guessing.
  */
 
 import assert from "node:assert/strict";
@@ -13,58 +13,58 @@ import {
   validateNewEmail,
 } from "../utils/email-change.js";
 import {
-  GROQ_STATUS,
+  GEMINI_STATUS,
   describeSettingsAudit,
-  readGroqStatus,
+  readGeminiStatus,
   withClassroomSetting,
-} from "../utils/groq-status.js";
+} from "../utils/gemini-status.js";
 
-describe("readGroqStatus", () => {
-  it("reads a missing groq block as unavailable and off, never as on", () => {
-    assert.deepEqual(readGroqStatus({}), {
+describe("readGeminiStatus", () => {
+  it("reads a missing gemini block as unavailable and off, never as on", () => {
+    assert.deepEqual(readGeminiStatus({}), {
       serverConfigured: false,
       classroomEnabled: false,
-      status: GROQ_STATUS.UNAVAILABLE,
+      status: GEMINI_STATUS.UNAVAILABLE,
       model: null,
     });
-    assert.equal(readGroqStatus(null).classroomEnabled, false);
+    assert.equal(readGeminiStatus(null).classroomEnabled, false);
   });
 
   it("keeps the server and the classroom setting apart", () => {
-    const status = readGroqStatus({
-      groq: { server: "not_configured", classroom_enabled: true, status: "unavailable" },
+    const status = readGeminiStatus({
+      gemini: { server: "not_configured", classroom_enabled: true, status: "unavailable" },
     });
     assert.equal(status.serverConfigured, false);
     assert.equal(status.classroomEnabled, true);
-    assert.equal(status.status, GROQ_STATUS.UNAVAILABLE);
+    assert.equal(status.status, GEMINI_STATUS.UNAVAILABLE);
   });
 
   it("shows the model only while the server uses one", () => {
     assert.equal(
-      readGroqStatus({ groq: { server: "configured", model: " m-1 " } }).model,
+      readGeminiStatus({ gemini: { server: "configured", model: " m-1 " } }).model,
       "m-1",
     );
-    assert.equal(readGroqStatus({ groq: { server: "not_configured", model: "m-1" } }).model, null);
+    assert.equal(readGeminiStatus({ gemini: { server: "not_configured", model: "m-1" } }).model, null);
   });
 
   it("derives the status when the reply leaves it out", () => {
     assert.equal(
-      readGroqStatus({ groq: { server: "configured", classroom_enabled: true } }).status,
-      GROQ_STATUS.ENABLED,
+      readGeminiStatus({ gemini: { server: "configured", classroom_enabled: true } }).status,
+      GEMINI_STATUS.ENABLED,
     );
     assert.equal(
-      readGroqStatus({ groq: { server: "configured", classroom_enabled: false } }).status,
-      GROQ_STATUS.DISABLED,
+      readGeminiStatus({ gemini: { server: "configured", classroom_enabled: false } }).status,
+      GEMINI_STATUS.DISABLED,
     );
   });
 
   it("changing the classroom setting cannot make an unconfigured server available", () => {
-    const off = readGroqStatus({ groq: { server: "not_configured" } });
-    assert.equal(withClassroomSetting(off, true).status, GROQ_STATUS.UNAVAILABLE);
+    const off = readGeminiStatus({ gemini: { server: "not_configured" } });
+    assert.equal(withClassroomSetting(off, true).status, GEMINI_STATUS.UNAVAILABLE);
 
-    const ready = readGroqStatus({ groq: { server: "configured" } });
-    assert.equal(withClassroomSetting(ready, true).status, GROQ_STATUS.ENABLED);
-    assert.equal(withClassroomSetting(ready, false).status, GROQ_STATUS.DISABLED);
+    const ready = readGeminiStatus({ gemini: { server: "configured" } });
+    assert.equal(withClassroomSetting(ready, true).status, GEMINI_STATUS.ENABLED);
+    assert.equal(withClassroomSetting(ready, false).status, GEMINI_STATUS.DISABLED);
   });
 });
 
@@ -73,7 +73,7 @@ describe("describeSettingsAudit", () => {
     assert.deepEqual(
       describeSettingsAudit({
         changes: [
-          { key: "features.groq_advisory", from: false, to: true },
+          { key: "features.ai_advisory", from: false, to: true },
           { key: "thresholds.activity_pass_percentage", from: 75, to: 80 },
         ],
       }),
@@ -84,9 +84,9 @@ describe("describeSettingsAudit", () => {
     );
   });
 
-  it("names an older record's duplicate Groq keys once", () => {
+  it("names an older record's duplicate Gemini keys once", () => {
     assert.deepEqual(
-      describeSettingsAudit({ updated_keys: ["features.groq_advisory", "features.groq_enabled"] }),
+      describeSettingsAudit({ updated_keys: ["features.ai_advisory", "features.groq_enabled"] }),
       ["AI suggestions"],
     );
   });

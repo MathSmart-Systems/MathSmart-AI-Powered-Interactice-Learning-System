@@ -4,13 +4,13 @@
  * skipped when the environment does not supply an account.
  */
 export const STUDENT_ACCOUNT = {
-  email: process.env.E2E_STUDENT_EMAIL,
-  password: process.env.E2E_STUDENT_PASSWORD,
+  email: process.env.E2E_STUDENT_EMAIL ?? process.env.LOCAL_STUDENT_EMAIL,
+  password: process.env.E2E_STUDENT_PASSWORD ?? process.env.LOCAL_STUDENT_PASSWORD,
 };
 
 export const TEACHER_ADMIN_ACCOUNT = {
-  email: process.env.E2E_TEACHER_ADMIN_EMAIL,
-  password: process.env.E2E_TEACHER_ADMIN_PASSWORD,
+  email: process.env.E2E_TEACHER_ADMIN_EMAIL ?? process.env.LOCAL_TEACHER_ADMIN_EMAIL,
+  password: process.env.E2E_TEACHER_ADMIN_PASSWORD ?? process.env.LOCAL_TEACHER_ADMIN_PASSWORD,
 };
 
 export function hasAccount(account) {

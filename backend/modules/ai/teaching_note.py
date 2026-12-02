@@ -49,15 +49,14 @@ MAX_TOKENS = 700
 INSTRUCTIONS = (
     "Answer with a single JSON object and nothing else: no Markdown, no code "
     "fence, no commentary. Use exactly these keys: "
-    '"gap" (at most two short sentences naming the specific learning gap), '
+    '"gap" (one short sentence explaining the specific gap the evidence points to), '
     '"evidence" (an array of at most 2 short strings, each citing a number '
     "from the evidence you were given, such as a score or an attempt count; "
-    "never invent a figure), "
-    '"actions" (an array of at most 3 short, practical things the teacher can '
-    "do in class), "
+    "never invent a figure and describe what each figure measures), "
+    '"actions" (an array with one concrete teaching step that addresses the gap), '
     '"next_check" (one short sentence naming how the teacher can tell it '
     "worked). "
-    "Keep the whole object under 120 words. Use plain classroom English. "
+    "Aim for 60 words total. Use plain classroom English. "
     "Never use asterisks, hashes, bullet characters, tables, links or any "
     "other markup. Do not repeat a point, do not summarise at the end, and do "
     "not add encouragement or motivational remarks."

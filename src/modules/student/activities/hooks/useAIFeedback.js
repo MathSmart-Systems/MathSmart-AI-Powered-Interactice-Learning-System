@@ -11,73 +11,71 @@ import { encourageStudent, explainIncorrectAnswer } from "../services/ai-assista
  * their provenance, failures resolve to `null`, and no deterministic score,
  * verdict or pass decision depends on anything this hook returns.
  */
-export function useAIFeedback() {
-  const [explanation, setExplanation] = useState(null);
-  const [explanationLoading, setExplanationLoading] = useState(false);
-  const [explanationAttempted, setExplanationAttempted] = useState(false);
-  const [encouragement, setEncouragement] = useState(null);
-  const [encouragementLoading, setEncouragementLoading] = useState(false);
+export function useAIFeedback(questionId, answer, outcome) {
+  const [analysis, setAnalysis] = useState(null);
+  const [practiceTip, setPracticeTip] = useState(null);
 
-  const analyzedKeyRef = useRef(null);
+  const activeRequest = useRef(null);
+  const isCurrentAnswer =
+    analysis !== null && analysis.questionId === questionId && analysis.answer === answer;
+  const currentTip = outcome && practiceTip?.outcome === outcome ? practiceTip : null;
 
   /**
    * Ask for an advisory explanation of one incorrect answer. `questionId` and
-   * the submitted answer identify a unique analysis so a revisit does not spam
-   * the service or flicker the panel.
+   * the original answer identify a unique analysis. For a multiple-choice
+   * question, only the selected choice's display text is sent as evidence.
    */
-  const analyze = useCallback(async ({ questionId, questionText, submittedAnswer, competencyId }) => {
-    const key = `${questionId}::${submittedAnswer}`;
-    if (analyzedKeyRef.current === key) return null;
-    if (!questionId) return null;
+  const analyze = useCallback(
+    async ({ questionId, questionText, answer, submittedAnswer, competencyId }) => {
+      if (!questionId) return null;
+      const previous = activeRequest.current;
+      if (previous?.questionId === questionId && previous.answer === answer) return null;
 
-    analyzedKeyRef.current = key;
-    setExplanationAttempted(true);
-    setExplanationLoading(true);
-    try {
-      const result = await explainIncorrectAnswer({
+      const request = { questionId, answer };
+      activeRequest.current = request;
+      setAnalysis({ ...request, loading: true, explanation: null });
+      const explanation = await explainIncorrectAnswer({
         questionText: questionText ?? "",
         submittedAnswer,
         competencyId,
       });
-      setExplanation(result);
-      return result;
-    } finally {
-      setExplanationLoading(false);
-    }
-  }, []);
-
-  const clearAnalysis = useCallback(() => {
-    analyzedKeyRef.current = null;
-    setExplanation(null);
-    setExplanationLoading(false);
-    setExplanationAttempted(false);
-  }, []);
-
-  const encourage = useCallback(
-    async ({ competencyId, score, masteryBand, displayContext }) => {
-      setEncouragementLoading(true);
-      try {
-        const result = await encourageStudent({
-          competencyId,
-          score,
-          masteryBand,
-          displayContext,
-        });
-        setEncouragement(result);
-        return result;
-      } finally {
-        setEncouragementLoading(false);
+      if (activeRequest.current === request) {
+        setAnalysis({ ...request, loading: false, explanation });
       }
+      return explanation;
     },
     [],
   );
 
+  const clearAnalysis = useCallback(() => {
+    activeRequest.current = null;
+    setAnalysis(null);
+  }, []);
+
+  const encourage = useCallback(
+    async ({ competencyId, score, masteryBand, displayContext }) => {
+      if (!outcome) return null;
+      const request = { outcome, loading: true, advice: null };
+      setPracticeTip(request);
+      const advice = await encourageStudent({
+        competencyId,
+        score,
+        masteryBand,
+        displayContext,
+      }).catch(() => null);
+      setPracticeTip((current) =>
+        current === request ? { ...request, loading: false, advice } : current,
+      );
+      return advice;
+    },
+    [outcome],
+  );
+
   return {
-    explanation,
-    explanationLoading,
-    explanationAttempted,
-    encouragement,
-    encouragementLoading,
+    explanation: isCurrentAnswer ? analysis.explanation : null,
+    explanationLoading: isCurrentAnswer && analysis.loading,
+    encouragement: currentTip?.advice ?? null,
+    encouragementLoading: currentTip?.loading ?? false,
     analyze,
     clearAnalysis,
     encourage,

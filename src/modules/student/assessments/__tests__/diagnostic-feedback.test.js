@@ -91,8 +91,8 @@ describe("getMockFeedback", () => {
     assert.ok(feedback, "Feedback result should not be null");
     assert.equal(typeof feedback.feedback_text, "string");
     assert.ok(feedback.feedback_text.length > 0);
-    // "mock", not "groq". This text is written in the repository, and calling
-    // it Groq output put a canned sentence on screen under the same
+    // "mock", not "gemini". This text is written in the repository, and calling
+    // it Gemini output put a canned sentence on screen under the same
     // provenance line as a real one.
     assert.equal(feedback.provider, "mock");
     assert.equal(feedback.confidence_score, null);

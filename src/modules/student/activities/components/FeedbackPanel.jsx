@@ -1,127 +1,57 @@
 "use client";
 
-import { CheckCircle2, Sparkles, XCircle } from "lucide-react";
+import { CheckCircle2, XCircle } from "lucide-react";
 
-/**
- * What a learner sees after checking one answer.
- *
- * The verdict and the authored explanation are deterministic and are always
- * shown. Advisory AI wording is an optional extra, labelled as a suggestion
- * with its provenance, and it is never required for the learner to continue.
- *
- * Two things are announced and nothing else: the verdict, once, and the AI
- * wording, once it exists. They are announced from their own small regions
- * rather than from the panel, because a live region around the whole panel
- * announced the verdict, then the explanation, then the AI loading line, then
- * the AI text — four interruptions for one wrong answer, by which point a
- * learner using a screen reader had lost the one sentence that mattered. The
- * regions are rendered whether or not there is a verdict yet, since a live
- * region that appears together with its text is not reliably read at all.
- */
-export function FeedbackPanel({
-  check = null,
-  explanation = null,
-  explanationLoading = false,
-  explanationUnavailable = false,
-}) {
+/** One verdict and one piece of feedback for the answer that was just checked. */
+export function FeedbackPanel({ check = null, explanation = null, explanationLoading = false }) {
   const isCorrect = check?.isCorrect === true;
-
-  /** The verdict as one sentence, which is what gets announced. */
-  const spokenVerdict = !check
-    ? ""
-    : isCorrect
-      ? "Correct."
-      : "Not quite yet. Change your answer and check again, or come back to it later.";
-
-  /** Announced only once it has arrived; the waiting line is not announced. */
-  const spokenAdvice =
-    check && !isCorrect && explanation?.text
-      ? `Optional AI suggestion: ${explanation.text}`
-      : "";
+  const verdict = check ? (isCorrect ? "Correct!" : "Not quite yet.") : "";
+  const tip = check && !isCorrect ? explanation?.text : null;
+  const feedback = check?.feedback?.trim() || null;
+  const message = tip || feedback || (isCorrect ? null : "Try a different answer.");
+  const VerdictIcon = isCorrect ? CheckCircle2 : XCircle;
 
   return (
     <>
-      <p aria-live="polite" className="sr-only">
-        {spokenVerdict}
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {verdict}
       </p>
-      <p aria-live="polite" className="sr-only">
-        {spokenAdvice}
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {check && message ? (tip ? `AI tip: ${tip}` : message) : ""}
       </p>
 
       {check && (
         <section
           aria-label="Answer feedback"
-          className={`flex flex-col gap-4 border-l-[3px] px-5 py-5 ${
+          className={`flex items-start gap-2.5 border-l-[3px] px-4 py-3 ${
             isCorrect ? "border-primary bg-primary/5" : "border-destructive bg-destructive/5"
           }`}
         >
-          <div className="flex items-center gap-2.5">
-            {isCorrect ? (
-              <CheckCircle2 aria-hidden="true" className="size-5 shrink-0 text-primary" />
-            ) : (
-              <XCircle aria-hidden="true" className="size-5 shrink-0 text-destructive" />
-            )}
-            <h3
-              className={`text-base font-semibold ${
-                isCorrect ? "text-primary" : "text-destructive"
-              }`}
-            >
-              {isCorrect ? "Correct!" : "Not quite yet."}
+          <VerdictIcon
+            aria-hidden="true"
+            className={`mt-0.5 size-4 shrink-0 ${isCorrect ? "text-primary" : "text-destructive"}`}
+          />
+          <div className="min-w-0 space-y-1">
+            <h3 className={`text-sm font-semibold ${isCorrect ? "text-primary" : "text-destructive"}`}>
+              {verdict}
             </h3>
-          </div>
-
-          <div className="flex flex-col gap-3 text-sm leading-relaxed text-foreground">
-            {isCorrect && check.attemptsForQuestion > 1 && (
-              <p className="text-muted-foreground">
-                You got it on attempt {check.attemptsForQuestion}.
+            {message && (
+              <p className="text-sm leading-relaxed wrap-break-word text-foreground">
+                {tip && (
+                  <span
+                    className="font-semibold"
+                    title={[explanation.provider, explanation.model].filter(Boolean).join(" · ") || undefined}
+                  >
+                    AI tip:{" "}
+                  </span>
+                )}
+                {message}
               </p>
             )}
-            {check.feedback && <p>{check.feedback}</p>}
-            {!isCorrect && (
-              <p className="text-muted-foreground">
-                Change your answer and check again, or come back to this one later.
-              </p>
+            {!isCorrect && !feedback && !tip && explanationLoading && (
+              <p className="text-xs text-muted-foreground">Looking for a tip…</p>
             )}
           </div>
-
-          {!isCorrect && (explanation !== null || explanationLoading) && (
-            <div className="border-t border-border/70 pt-4">
-              <div className="flex items-start gap-3">
-                <Sparkles
-                  aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                />
-                <div className="flex flex-col gap-1">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    AI suggestion
-                  </p>
-                  {explanationLoading ? (
-                    <p className="text-sm italic text-muted-foreground animate-pulse motion-reduce:animate-none">
-                      Thinking up a helpful explanation…
-                    </p>
-                  ) : (
-                    <>
-                      <p className="text-sm leading-relaxed text-foreground">
-                        {explanation.text}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Optional help, not a grade.{" "}
-                        {explanation.provider &&
-                          `Generated by MathSmart AI (${explanation.model ?? "model"}).`}
-                      </p>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {!isCorrect && explanation === null && !explanationLoading && explanationUnavailable && (
-            <p className="border-t border-border/70 pt-4 text-xs text-muted-foreground">
-              The optional AI explanation is unavailable right now. Your answer and score are not
-              affected.
-            </p>
-          )}
         </section>
       )}
     </>

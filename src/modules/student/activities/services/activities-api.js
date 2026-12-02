@@ -152,7 +152,7 @@ export async function checkAnswer({ attemptId, questionId, answer }) {
  *
  * Both are returned because they are not interchangeable. `hint` is what a
  * teacher wrote and is the hint; `aiHint` is extra wording that is null
- * whenever Groq is disabled, silent or slow, so the player must be able to show
+ * whenever Gemini is disabled, silent or slow, so the player must be able to show
  * the authored one on its own without anything looking missing.
  */
 export async function requestHint({ attemptId, questionId }) {

@@ -73,16 +73,16 @@ describe("normalizeAdvisory", () => {
   it("keeps the explanation path and provenance", () => {
     const result = normalizeAdvisory({
       explanation: "Try thinking of the sign rule.",
-      provider: "groq",
-      model: "mock-groq-model",
+      provider: "gemini",
+      model: "mock-gemini-model",
       generated_at: "2026-09-17T01:00:00Z",
       confidence_score: 0.9,
     });
 
     assert.deepEqual(result, {
       text: "Try thinking of the sign rule.",
-      provider: "groq",
-      model: "mock-groq-model",
+      provider: "gemini",
+      model: "mock-gemini-model",
       generatedAt: "2026-09-17T01:00:00Z",
       confidenceScore: 0.9,
     });

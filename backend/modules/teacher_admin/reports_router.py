@@ -7,9 +7,9 @@ learners is withheld rather than shown.
 
 The summary is the one optional advisory step. A teacher asks for it; the
 server builds its evidence from the same overview (aggregates and question
-text only, never a learner), asks Groq through the shared advisory boundary,
+text only, never a learner), asks Gemini through the shared advisory boundary,
 and accepts back only a short, checked summary. It cannot change a figure,
-and with Groq switched off or failing the report is exactly as useful.
+and with Gemini switched off or failing the report is exactly as useful.
 """
 
 from __future__ import annotations
@@ -294,7 +294,7 @@ class ReportSummaryRequest(BaseModel):
     """The report to explain, named by its filters and nothing else.
 
     There is no field for figures: the server reads them itself, so a request
-    cannot hand Groq numbers the database never produced.
+    cannot hand Gemini numbers the database never produced.
     """
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -313,7 +313,7 @@ class ReportSummaryRequest(BaseModel):
 
 
 class ClassReportEvidence(BaseModel):
-    """What Groq is shown: aggregates and question text, and no learner.
+    """What Gemini is shown: aggregates and question text, and no learner.
 
     Field names avoid the fragments the adapter redacts (a competency's name is
     its `title` here), so curriculum words reach the prompt and identities

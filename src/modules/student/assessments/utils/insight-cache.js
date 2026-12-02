@@ -1,7 +1,7 @@
 /**
  * The advisory summary a learner has already been given, kept.
  *
- * Asking Groq again on every page load meant the wording of a finished
+ * Asking Gemini again on every page load meant the wording of a finished
  * assessment changed each time a learner opened it: the same score, the same
  * competencies, different advice. That reads as though the result itself is
  * unstable, which is the opposite of what an advisory note beside a
@@ -12,15 +12,15 @@
  * is what the advice is about — a retake is a different attempt and earns its
  * own summary.
  *
- * This is the browser's own storage, not the database. Groq output is advisory
+ * This is the browser's own storage, not the database. Gemini output is advisory
  * and the documented boundary keeps it out of the learner record, so this
  * holds it exactly where a convenience belongs: on the device that asked for
  * it. A learner opening the report on another device gets a fresh summary,
  * which is correct rather than a shortcoming.
  */
 
-/** Bumped when the stored shape changes, so old entries are simply ignored. */
-const VERSION = "v1";
+/** Summaries from before the short practice format are regenerated once. */
+const VERSION = "v2";
 
 const PREFIX = `mathsmart:assessment-insight:${VERSION}:`;
 

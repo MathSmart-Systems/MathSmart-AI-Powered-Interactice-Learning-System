@@ -13,6 +13,7 @@ import {
 import {
   checksStorageKey,
   fromStoredChecks,
+  matchingCheck,
   toStoredChecks,
 } from "../utils/attempt-checks.js";
 import { completionPercent } from "../utils/format.js";
@@ -92,6 +93,7 @@ export function useActivityAttempt(activityId) {
 
   const startedAtRef = useRef(null);
   const bootRef = useRef(null);
+  const activeCheckRef = useRef(null);
 
   const boot = useCallback(async () => {
     setStatus(PLAYER_STATUS.LOADING);
@@ -101,6 +103,8 @@ export function useActivityAttempt(activityId) {
     setOutcome(null);
     setAnswers({});
     setChecks({});
+    activeCheckRef.current = null;
+    setChecking(false);
     setHints({});
     setHintState({});
     setHintError({});
@@ -182,7 +186,7 @@ export function useActivityAttempt(activityId) {
   const questions = useMemo(() => activity?.questions ?? [], [activity]);
   const currentQuestion = questions[currentIndex] ?? null;
   const currentId = currentQuestion?.id ?? null;
-  const currentCheck = currentId ? checks[currentId] ?? null : null;
+  const currentCheck = currentId ? matchingCheck(checks[currentId], answers[currentId]) : null;
 
   const answersForSubmission = useCallback(
     () =>
@@ -217,7 +221,7 @@ export function useActivityAttempt(activityId) {
   );
 
   const runCheck = useCallback(async () => {
-    if (!currentId || !attempt) return;
+    if (!currentId || !attempt || activeCheckRef.current) return;
     const value = answers[currentId];
     if (value === undefined || value === null || String(value).trim() === "") {
       setFlowError("Choose an answer first, then check it.");
@@ -225,17 +229,17 @@ export function useActivityAttempt(activityId) {
     }
     if (currentCheck?.isCorrect) return;
 
+    const pendingCheck = { attemptId: attempt.attemptId, questionId: currentId, answer: value };
+    activeCheckRef.current = pendingCheck;
     setChecking(true);
     setFlowError(null);
     try {
-      const result = await checkAnswer({
-        attemptId: attempt.attemptId,
-        questionId: currentId,
-        answer: value,
-      });
+      const result = await checkAnswer(pendingCheck);
+      if (activeCheckRef.current !== pendingCheck) return;
       setChecks((previous) => ({
         ...previous,
         [currentId]: {
+          answer: value,
           isCorrect: result.is_correct === true,
           attemptsForQuestion: result.attempts_for_question ?? 1,
           feedback: result.explanation ?? null,
@@ -243,13 +247,17 @@ export function useActivityAttempt(activityId) {
         },
       }));
     } catch (cause) {
+      if (activeCheckRef.current !== pendingCheck) return;
       setFlowError(
         cause instanceof ActivityError
           ? cause.message
           : "Your answer could not be checked just now. Please try again.",
       );
     } finally {
-      setChecking(false);
+      if (activeCheckRef.current === pendingCheck) {
+        activeCheckRef.current = null;
+        setChecking(false);
+      }
     }
   }, [attempt, currentId, currentCheck, answers]);
 
@@ -260,10 +268,8 @@ export function useActivityAttempt(activityId) {
     setHintState((previous) => ({ ...previous, [currentId]: "loading" }));
     setHintError((previous) => ({ ...previous, [currentId]: null }));
     try {
-      // The authored hint and, when Groq answered, a rephrasing of it. The
-      // authored text is the hint; the advisory wording is kept beside it so
-      // the card can show one, both, or neither without either standing in for
-      // the other.
+      // The authored hint and, when Gemini answered, a rephrasing of it. The
+      // card can show the short AI wording or fall back to the authored hint.
       const { hint, aiHint } = await requestHint({
         attemptId: attempt.attemptId,
         questionId: currentId,

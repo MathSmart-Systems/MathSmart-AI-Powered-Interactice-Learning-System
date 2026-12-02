@@ -17,7 +17,6 @@ import {
 import { getAnswerExplanation, loadAttemptReview } from "../services/diagnostic-service";
 import { LETTERS } from "../utils/format";
 
-import { FeedbackMarkdown } from "./FeedbackMarkdown";
 
 /**
  * Which questions a learner got right, once the paper is closed.
@@ -85,14 +84,20 @@ function ReviewedQuestion({ item }) {
 
   const submitted = answerText(item.submitted_answer);
   const answered = submitted !== null;
-  const choices = Array.isArray(item.choices) ? item.choices : [];
+  const choices = Array.isArray(item.choices)
+    ? item.choices.map((choice, index) => ({
+        key: String(choice?.key ?? choice?.id ?? index),
+        label: choice?.label ?? choice?.text ?? String(choice ?? ""),
+      }))
+    : [];
 
   async function explain() {
     setAsked(true);
     setLoading(true);
+    const selectedChoice = choices.find((choice) => choice.key === submitted);
     const result = await getAnswerExplanation({
       questionText: item.text,
-      submittedAnswer: item.submitted_answer,
+      submittedAnswer: choices.length > 0 ? selectedChoice?.label ?? null : item.submitted_answer,
       isCorrect: item.is_correct,
       competencyId: item.competency_id,
     });
@@ -115,10 +120,8 @@ function ReviewedQuestion({ item }) {
 
       {choices.length > 0 ? (
         <ul className="mt-4 flex flex-col gap-2">
-          {choices.map((choice, choiceIndex) => {
-            const key = choice?.key ?? choice?.id ?? String(choiceIndex);
-            const label = choice?.label ?? choice?.text ?? String(choice ?? "");
-            const picked = submitted !== null && String(submitted) === String(key);
+          {choices.map(({ key, label }, choiceIndex) => {
+            const picked = submitted === key;
 
             return (
               <li
@@ -186,20 +189,18 @@ function ReviewedQuestion({ item }) {
           {asked && !loading && explanation ? (
             <div
               id={explanationId}
-              className="rounded-md border border-border bg-secondary/40 px-4 py-3"
+              className="rounded-md border border-border bg-secondary/40 px-3 py-2"
             >
-              <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Sparkles aria-hidden="true" className="size-3.5" />
-                AI help · advisory only, your score is unchanged
+              <p className="text-sm leading-relaxed text-foreground" role="status">
+                <span className="font-semibold">AI tip:{" "}</span>
+                {explanation}
               </p>
-              <FeedbackMarkdown content={explanation} />
             </div>
           ) : null}
 
           {asked && !loading && !explanation ? (
             <p className="text-xs text-muted-foreground">
-              The optional AI explanation is not available right now. Your result and the
-              verdict above are unaffected — ask your teacher about this question.
+              No tip right now. Ask your teacher to go over this question with you.
             </p>
           ) : null}
         </div>

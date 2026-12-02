@@ -173,7 +173,7 @@ describe("the AI summary", () => {
       actions: [],
     });
     assert.equal(readSummary({ ok: true, data: { overview: "  " } }), null);
-    assert.equal(readSummary({ ok: true, data: { overview: "x", provider: "groq", model: "m" } }).provider, undefined);
+    assert.equal(readSummary({ ok: true, data: { overview: "x", provider: "gemini", model: "m" } }).provider, undefined);
   });
 
   it("keeps the previous summary when asking again fails", () => {

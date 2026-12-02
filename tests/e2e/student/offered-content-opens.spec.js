@@ -28,7 +28,7 @@ const { describe, beforeEach } = test;
  *
  * Matched against the page's own heading rather than its whole text. A report
  * that opened perfectly well still says "AI assistance is currently
- * unavailable" when Groq is switched off, and reading the body caught that
+ * unavailable" when Gemini is switched off, and reading the body caught that
  * sentence and called a working screen a refusal.
  */
 const REFUSAL_HEADINGS = [

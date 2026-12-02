@@ -13,7 +13,7 @@ import {
 } from "../utils/constants.js";
 import { validateSettingsDraft } from "../utils/validation.js";
 import { emailChangeResult, readAccountEmail } from "../utils/email-change.js";
-import { readGroqStatus, withClassroomSetting } from "../utils/groq-status.js";
+import { readGeminiStatus, withClassroomSetting } from "../utils/gemini-status.js";
 import {
   applyTheme,
   fetchOwnProfile,
@@ -92,9 +92,9 @@ export function TeacherSettingsView() {
   );
   const [saving, setSaving] = useState(false);
 
-  // Groq: read from the server, saved on its own
-  const [groq, setGroq] = useState(() => readGroqStatus(null));
-  const [savingGroq, setSavingGroq] = useState(false);
+  // Gemini: read from the server, saved on its own
+  const [gemini, setGemini] = useState(() => readGeminiStatus(null));
+  const [savingGemini, setSavingGemini] = useState(false);
 
   // Recent changes
   const [isAuditLogOpen, setIsAuditLogOpen] = useState(false);
@@ -160,7 +160,7 @@ export function TeacherSettingsView() {
       if (data.intervention?.unsuccessful_attempts !== undefined) {
         setAutoInterventionAttempts(Number(data.intervention.unsuccessful_attempts));
       }
-      setGroq(readGroqStatus(data));
+      setGemini(readGeminiStatus(data));
     },
     [readAccount],
   );
@@ -247,17 +247,17 @@ export function TeacherSettingsView() {
     if (isAuditLogOpen && changed > 0) loadAuditEvents();
   };
 
-  /** The Groq switch saves by itself and puts itself back if the save fails. */
-  const handleGroqChange = async (enabled) => {
-    const before = groq;
-    setSavingGroq(true);
-    setGroq(withClassroomSetting(before, enabled));
+  /** The Gemini switch saves by itself and puts itself back if the save fails. */
+  const handleGeminiChange = async (enabled) => {
+    const before = gemini;
+    setSavingGemini(true);
+    setGemini(withClassroomSetting(before, enabled));
 
-    const result = await updateSettings({ "features.groq_advisory": enabled });
-    setSavingGroq(false);
+    const result = await updateSettings({ "features.ai_advisory": enabled });
+    setSavingGemini(false);
 
     if (!result.ok) {
-      setGroq(before);
+      setGemini(before);
       setToast({ tone: "error", message: "AI suggestions could not be changed. The setting is as it was." });
       return;
     }
@@ -368,9 +368,9 @@ export function TeacherSettingsView() {
           setPassingThreshold={setPassingThreshold}
           autoInterventionAttempts={autoInterventionAttempts}
           setAutoInterventionAttempts={setAutoInterventionAttempts}
-          groq={groq}
-          savingGroq={savingGroq}
-          onGroqChange={handleGroqChange}
+          gemini={gemini}
+          savingGemini={savingGemini}
+          onGeminiChange={handleGeminiChange}
           fieldErrors={fieldErrors}
           setFieldErrors={setFieldErrors}
           saving={saving}

@@ -291,18 +291,18 @@ describe("student assessments", () => {
       act: async () => {
         await explain.focus();
         await explain.press("Enter");
-        // Groq is switched off for this run, so the honest outcome is the
+        // Gemini is switched off for this run, so the honest outcome is the
         // stated fallback rather than a sentence. Either way the deterministic
         // verdict above it must still be on screen.
         await page
-          .getByText(/not available right now|AI help/)
+          .getByText(/No tip right now|AI tip/)
           .first()
           .waitFor({ timeout: 15_000 })
           .catch(() => {});
       },
     });
 
-    // Whatever Groq did or did not do, the verdicts are untouched.
+    // Whatever Gemini did or did not do, the verdicts are untouched.
     expect(await page.getByText(/^(Correct|Not correct|Left blank)$/).count()).toBeGreaterThan(0);
   });
 

@@ -599,11 +599,11 @@ export async function submitDiagnostic({ attemptId, answers, idempotencyKey }) {
 }
 
 /**
- * Advisory Groq AI student feedback on a scored diagnostic assessment.
+ * Advisory Gemini AI student feedback on a scored diagnostic assessment.
  *
  * Calls POST /api/v1/ai/student-feedback.
  * Only advisory: scores and mastery are determined deterministically
- * in the database and passed as inputs. Never throws on Groq errors or
+ * in the database and passed as inputs. Never throws on Gemini errors or
  * 503 unavailability; falls back cleanly.
  */
 export async function getStudentFeedback({
@@ -665,14 +665,14 @@ export async function loadAttemptReview(attemptId) {
 }
 
 /**
- * Advisory Groq wording for one question the learner got wrong.
+ * Advisory Gemini wording for one question the learner got wrong.
  *
  * Calls POST /api/v1/ai/incorrect-answer-explanation, and only ever after the
  * deterministic verdict already exists — correctness is an input to this call,
  * never an output of it. The endpoint returns an explanation and no verdict
  * field at all, so nothing it says can change what the learner was scored.
  *
- * Never throws. Groq disabled, switched off in settings, timed out, rate
+ * Never throws. Gemini disabled, switched off in settings, timed out, rate
  * limited or answering with a shape we did not expect all arrive as the same
  * 503, and all of them mean the same thing here: the learner keeps their
  * result and loses an optional sentence.
@@ -691,7 +691,7 @@ export async function getAnswerExplanation({
       explanation:
         "Sample explanation: check each step again and compare it with the worked example in your lesson.",
       provider: "mock",
-      model: "mock-groq-model",
+      model: "mock-gemini-model",
     };
   }
 

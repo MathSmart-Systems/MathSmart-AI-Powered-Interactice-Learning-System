@@ -51,7 +51,7 @@ def create_app(
     elevated_database: Any | None = None,
     auth_admin: Any | None = None,
     storage_admin: Any | None = None,
-    groq: Any | None = None,
+    gemini: Any | None = None,
 ) -> FastAPI:
     """Build the application.
 
@@ -107,7 +107,7 @@ def create_app(
     application.state.auth_admin = (
         auth_admin if auth_admin is not None else _default_auth_admin(resolved)
     )
-    application.state.groq = groq or _default_groq(resolved)
+    application.state.gemini = gemini or _default_gemini(resolved)
 
     # Added first, so it ends up innermost: inside RequestIdMiddleware, which
     # gives it the request id, and inside CORSMiddleware, which is what lets a
@@ -177,10 +177,10 @@ def _default_storage_admin(settings: Settings) -> Any:
     return SupabaseStorageAdmin(settings)
 
 
-def _default_groq(settings: Settings) -> Any:
-    from modules.shared.groq_adapter import GroqAdapter
+def _default_gemini(settings: Settings) -> Any:
+    from modules.shared.gemini_adapter import GeminiAdapter
 
-    return GroqAdapter(settings)
+    return GeminiAdapter(settings)
 
 
 app = create_app  # `uvicorn app.main:app --factory`

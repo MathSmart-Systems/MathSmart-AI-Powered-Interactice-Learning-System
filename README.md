@@ -46,7 +46,7 @@
 
 **MathSmart** is an intelligent, web-based mathematics learning platform designed to address foundational mathematics gaps among Grade 6 learners.
 
-Rather than a one-size-fits-all curriculum, MathSmart assesses individual student competencies, pinpoints conceptual misunderstandings using deterministic scoring plus Groq-assisted explanations, and delivers targeted remediation modules and interactive practice exercises. The combined Teacher/Administrator role receives real-time mastery heatmaps and intervention suggestions to support in-class learning.
+Rather than a one-size-fits-all curriculum, MathSmart assesses individual student competencies, pinpoints conceptual misunderstandings using deterministic scoring plus Gemini-assisted explanations, and delivers targeted remediation modules and interactive practice exercises. The combined Teacher/Administrator role receives real-time mastery heatmaps and intervention suggestions to support in-class learning.
 
 ---
 
@@ -99,7 +99,7 @@ graph LR
 
 ### Backend API & Math Engine
 - **Framework:** [FastAPI (Python 3.11)](https://fastapi.tiangolo.com/)
-- **Computation / AI Logic:** Deterministic Python services with NumPy/SymPy where appropriate; Groq through a server-side adapter for advisory explanations and insights
+- **Computation / AI Logic:** Deterministic Python services with NumPy/SymPy where appropriate; Gemini through a server-side adapter for advisory explanations and insights
 - **Data Validation:** Pydantic v2
 
 ### Database, Auth & Media
@@ -215,11 +215,9 @@ npm install
 
 ### 3. Environment Variables
 
-Create a `.env.local` file in the project root:
-
-```bash
-cp .env.example .env.local 2>/dev/null || touch .env.local
-```
+Use the existing `.env` file in the project root. Both the frontend and the
+development API use the Next.js environment loader. A `.env.local` file, if
+present, takes precedence; avoid stale overrides when switching projects.
 
 Add your local configuration (obtain active keys from team leads):
 
@@ -230,9 +228,20 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 
 # Backend API
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api/v1
+
+# Server-side Gemini configuration
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=your_selected_model_id
+GEMINI_ENABLED=false
+GEMINI_TIMEOUT_SECONDS=8
 ```
 
-Groq's API credential and selected model are existing server-side values in `.env`. Never expose either value through a `NEXT_PUBLIC_` variable, client bundle, documentation, or logs.
+Gemini's API credential and selected model are existing server-side values in `.env`. Never expose either value through a `NEXT_PUBLIC_` variable, client bundle, documentation, or logs.
+
+After configuring Gemini, run `npm run check:ai` for one bounded live request
+with synthetic evidence. It prints only operational status or missing field
+names. Classroom advice also requires the AI suggestions toggle and the
+`ai_advisory_gemini` database migration; the probe does not change either.
 
 ---
 

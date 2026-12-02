@@ -205,7 +205,7 @@ describe("student activities", () => {
     });
   });
 
-  test("the authored hint arrives even with Groq switched off", async ({ page }) => {
+  test("the authored hint arrives even with Gemini switched off", async ({ page }) => {
     test.skip(!(await openAnActivity(page)), "no activity is open to this learner");
 
     const hint = page.getByRole("button", { name: /Need a hint\?/ });
@@ -213,7 +213,7 @@ describe("student activities", () => {
     await hint.click();
 
     // The authored hint is the one that counts and it is never replaced. The
-    // AI rewording is optional, and this run has GROQ_ENABLED=false, so its
+    // AI rewording is optional, and this run has GEMINI_ENABLED=false, so its
     // absence here is the fallback working rather than a failure.
     await expect(page.getByText(/Look at the bottom numbers first|Hint/).first()).toBeVisible({
       timeout: 15_000,

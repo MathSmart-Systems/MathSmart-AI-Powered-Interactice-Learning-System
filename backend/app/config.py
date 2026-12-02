@@ -11,16 +11,19 @@ credential is always an explicit `.get_secret_value()` call, which is greppable.
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     """Server-side configuration for the MathSmart backend."""
 
-    model_config = SettingsConfigDict(case_sensitive=False, extra="ignore")
+    model_config = SettingsConfigDict(
+        case_sensitive=False, extra="ignore", hide_input_in_errors=True
+    )
 
     # Supabase, as the backend sees it.
     supabase_url: str
@@ -30,13 +33,13 @@ class Settings(BaseSettings):
     supabase_jwt_issuer: str
     supabase_jwt_audience: str = "authenticated"
 
-    # Groq is advisory. Grading, mastery, progression and intervention triggers
+    # Gemini is advisory. Grading, mastery, progression and intervention triggers
     # are deterministic and must work with this disabled, so the credential and
     # the model are optional until it is switched on.
-    groq_enabled: bool = False
-    groq_api_key: SecretStr | None = None
-    groq_model: str | None = None
-    groq_timeout_seconds: float = 8.0
+    gemini_enabled: bool = False
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str | None = None
+    gemini_timeout_seconds: float = Field(default=8.0, gt=0, le=120)
 
     # CORS allowed origins. Deliberately explicit: credentials and authorization
     # headers must not be accepted from arbitrary origins.
@@ -75,14 +78,24 @@ class Settings(BaseSettings):
         return origins
 
     @model_validator(mode="after")
-    def _groq_is_completely_configured_or_off(self) -> Settings:
-        if not self.groq_enabled:
+    def _gemini_is_completely_configured_or_off(self) -> Settings:
+        if not self.gemini_enabled:
             return self
-        if self.groq_api_key is None:
-            raise ValueError("GROQ_ENABLED is true but GROQ_API_KEY is not set")
-        if not self.groq_model:
-            raise ValueError("GROQ_ENABLED is true but GROQ_MODEL is not set")
+        if self.gemini_api_key is None or not self.gemini_api_key.get_secret_value().strip():
+            raise ValueError("GEMINI_ENABLED is true but GEMINI_API_KEY is not set")
+        if not self.gemini_model:
+            raise ValueError("GEMINI_ENABLED is true but GEMINI_MODEL is not set")
         return self
+
+    @field_validator("gemini_model")
+    @classmethod
+    def validate_gemini_model(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        model = value.strip().removeprefix("models/")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", model):
+            raise ValueError("GEMINI_MODEL must be a model ID, not a URL or path")
+        return model
 
 
 @lru_cache(maxsize=1)

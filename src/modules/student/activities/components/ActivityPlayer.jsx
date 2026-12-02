@@ -27,7 +27,6 @@ import { QuestionCard } from "./QuestionCard.jsx";
  */
 export function ActivityPlayer({ activityId }) {
   const player = useActivityAttempt(activityId);
-  const ai = useAIFeedback();
   const preserveScroll = usePreservedScroll();
 
   const {
@@ -62,6 +61,7 @@ export function ActivityPlayer({ activityId }) {
 
   const total = player.questions.length;
   const currentAnswer = currentQuestion ? answers[currentQuestion.id] : undefined;
+  const ai = useAIFeedback(currentQuestion?.id, currentAnswer, outcome);
   const answered =
     currentAnswer !== undefined && currentAnswer !== null && String(currentAnswer).trim() !== "";
   const canCheck = answered && !currentCheck?.isCorrect && !checking;
@@ -114,10 +114,13 @@ export function ActivityPlayer({ activityId }) {
   // After a wrong answer is confirmed, ask (best-effort) for an AI explanation.
   useEffect(() => {
     if (currentQuestion && currentCheck && !currentCheck.isCorrect && answered) {
+      const options = currentQuestion.options ?? [];
+      const submittedLabel = options.find((option) => option.key === String(currentAnswer))?.label;
       keepingPlace(ai.analyze)({
         questionId: currentQuestion.id,
         questionText: currentQuestion.text,
-        submittedAnswer: currentAnswer,
+        answer: currentAnswer,
+        submittedAnswer: options.length > 0 ? submittedLabel ?? null : currentAnswer,
         competencyId: currentQuestion.competencyId,
       });
     }
@@ -287,7 +290,6 @@ export function ActivityPlayer({ activityId }) {
           check={currentCheck}
           explanation={ai.explanation}
           explanationLoading={ai.explanationLoading}
-          explanationUnavailable={ai.explanationAttempted}
         />
 
         {(flowError || submitError) && (

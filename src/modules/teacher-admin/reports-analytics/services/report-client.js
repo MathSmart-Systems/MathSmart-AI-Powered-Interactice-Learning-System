@@ -4,7 +4,7 @@
  * Both run with the teacher's own session. Neither can change a figure: the
  * export is the server's rows for the chosen section and status, and the
  * summary request carries only the filters — the server reads the numbers
- * itself, so there is nothing here that could hand Groq a figure the
+ * itself, so there is nothing here that could hand Gemini a figure the
  * database never produced.
  */
 

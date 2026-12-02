@@ -11,7 +11,7 @@
  *     returned the score, mastery band, and pass decision.  The response is a
  *     friendly summary for the completion screen.
  *
- * Both are advisory.  Groq-disabled, timeout, rate-limit, malformed-response
+ * Both are advisory.  Gemini-disabled, timeout, rate-limit, malformed-response
  * and dependency-failure paths all fall back to `null`.  The player never waits
  * on either request before showing the deterministic result.
  *
@@ -50,10 +50,10 @@ async function advisoryRequest(path, body) {
     return null;
   }
 
-  const token = await getAccessToken();
-  if (!token) return null;
-
   try {
+    const token = await getAccessToken();
+    if (!token) return null;
+
     const response = await fetch(apiUrl, {
       method: "POST",
       headers: {

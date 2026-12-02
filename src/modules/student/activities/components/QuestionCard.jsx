@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Lightbulb, Sparkles, XCircle } from "lucide-react";
+import { CheckCircle2, Lightbulb, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,9 +17,8 @@ const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
  * selection tints pine green with a checkmark, a wrong one marking-pen red with
  * a cross — each with the verdict written out below in the feedback panel.
  *
- * `hint` is the hint a teacher authored. `aiHint` is an optional rephrasing of
- * that same hint, shown under its own label and never in its place, so a
- * learner can always tell which words came from their teacher.
+ * `hint` is the teacher's wording. `aiHint` is a labelled rephrasing
+ * shown when available.
  */
 export function QuestionCard({
   question,
@@ -167,31 +166,13 @@ export function QuestionCard({
         {hint && (
           <div className="mt-3 flex items-start gap-2.5 border border-border bg-secondary/50 px-4 py-3">
             <Lightbulb aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            <p className="text-sm leading-relaxed text-foreground">{hint}</p>
+            <p className="text-sm leading-relaxed text-foreground">
+              {aiHint && <span className="font-semibold">AI hint:{" "}</span>}
+              {aiHint || hint}
+            </p>
           </div>
         )}
 
-        {/*
-          The same hint in other words. It sits outside the hint's own panel, in
-          a dashed outline and under its own label, so that the difference from
-          the authored hint is carried by the wording and the shape rather than
-          by a tint a learner could miss.
-        */}
-        {hint && aiHint && (
-          <div className="mt-2 flex items-start gap-2.5 border border-dashed border-border bg-background px-4 py-3">
-            <Sparkles aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            <div className="flex flex-col gap-1">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Optional AI help
-              </p>
-              <p className="text-sm leading-relaxed text-foreground">{aiHint}</p>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Another way of saying the hint above. It is a suggestion, not a
-                grade, and it changes nothing about your answer.
-              </p>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

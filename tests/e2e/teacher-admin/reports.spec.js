@@ -12,7 +12,7 @@ import { hostedDataSkipReason, isLocalDataEnvironment } from "../support/environ
  * rather than for particular seeded numbers. Filters are exercised for real:
  * they live in the address, keep the reader's place and never bring the
  * first-load skeleton back. The optional AI summary is intercepted, so no test
- * here ever asks Groq anything.
+ * here ever asks Gemini anything.
  */
 
 const describe = hasAccount(TEACHER_ADMIN_ACCOUNT) ? test.describe : test.describe.skip;
@@ -212,7 +212,7 @@ describe("teacher reports", () => {
   });
 
   test("the AI summary is asked for, kept on failure, and carries no provenance", async ({ page }) => {
-    let reply = { status: 503, body: { error: { code: "groq_assistance_unavailable", message: "x" } } };
+    let reply = { status: 503, body: { error: { code: "ai_assistance_unavailable", message: "x" } } };
     await page.route("**/teacher-admin/reports/summary", (route) =>
       route.fulfill({ status: reply.status, contentType: "application/json", body: JSON.stringify(reply.body) }),
     );
@@ -246,9 +246,9 @@ describe("teacher reports", () => {
     await expect(panel).toContainText("Most students are still developing ratio skills.");
     await expect(panel.getByRole("listitem")).toHaveCount(2);
     const text = await panel.innerText();
-    expect(text).not.toMatch(/groq|gpt|llama|model|\*\*|##|\b(AM|PM)\b/i.source ? /groq|gpt|llama|\*\*|##/i : /x/);
+    expect(text).not.toMatch(/gemini|gpt|llama|model|\*\*|##|\b(AM|PM)\b/i.source ? /gemini|gpt|llama|\*\*|##/i : /x/);
 
-    reply = { status: 503, body: { error: { code: "groq_assistance_unavailable", message: "x" } } };
+    reply = { status: 503, body: { error: { code: "ai_assistance_unavailable", message: "x" } } };
     await panel.getByRole("button", { name: "Summarise again" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "previous summary is still shown" })).toBeVisible();
     await expect(panel).toContainText("Most students are still developing ratio skills.");

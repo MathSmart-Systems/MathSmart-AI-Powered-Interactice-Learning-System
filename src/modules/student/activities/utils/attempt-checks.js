@@ -38,6 +38,12 @@ export function normalizeAnswer(value) {
   return text === "" ? null : text;
 }
 
+/** A verdict belongs to the answer the server checked. */
+export function matchingCheck(check, answer) {
+  const checkedAnswer = normalizeAnswer(check?.answer);
+  return checkedAnswer !== null && checkedAnswer === normalizeAnswer(answer) ? check : null;
+}
+
 function verdictFrom(entry) {
   return {
     isCorrect: entry.isCorrect === true,
@@ -59,14 +65,9 @@ export function toStoredChecks(checks, answers) {
   if (!checks || typeof checks !== "object") return stored;
 
   for (const [questionId, check] of Object.entries(checks)) {
-    if (!check || typeof check !== "object") continue;
-
-    const answer = normalizeAnswer(answers?.[questionId]);
-    // A verdict whose answer has gone cannot be matched again later, so it is
-    // not worth remembering.
-    if (answer === null) continue;
-
-    stored[questionId] = { ...verdictFrom(check), answer };
+    // A response may arrive after the learner chooses a different answer.
+    if (!matchingCheck(check, answers?.[questionId])) continue;
+    stored[questionId] = { ...verdictFrom(check), answer: normalizeAnswer(check.answer) };
   }
 
   return stored;
@@ -90,10 +91,8 @@ export function fromStoredChecks(stored, savedAnswers) {
     if (!entry || typeof entry !== "object") continue;
     if (typeof entry.isCorrect !== "boolean") continue;
 
-    const saved = normalizeAnswer(savedAnswers?.[questionId]);
-    if (saved === null || saved !== normalizeAnswer(entry.answer)) continue;
-
-    restored[questionId] = verdictFrom(entry);
+    if (!matchingCheck(entry, savedAnswers?.[questionId])) continue;
+    restored[questionId] = { ...verdictFrom(entry), answer: normalizeAnswer(entry.answer) };
   }
 
   return restored;

@@ -18,9 +18,9 @@ import {
 const EMAIL_CHANGE_ON = process.env.NEXT_PUBLIC_EMAIL_CHANGE_ENABLED === "true";
 
 /**
- * Teacher Settings: the Groq classroom setting and the sign-in email.
+ * Teacher Settings: the Gemini classroom setting and the sign-in email.
  *
- * The Groq switch is checked where it matters, on the server: turning it off
+ * The Gemini switch is checked where it matters, on the server: turning it off
  * must make an advisory request fail even when the page is bypassed, while
  * the deterministic report keeps working. The email change is followed through
  * the real Supabase flow and the local Mailpit inbox, on a throwaway account,
@@ -51,16 +51,16 @@ async function studentToken(request) {
   return (await response.json()).access_token;
 }
 
-describe("teacher settings: Groq", () => {
+describe("teacher settings: Gemini", () => {
   test("the status separates the server from the classroom setting and never shows the key", async ({ page }) => {
     await signIn(page, TEACHER_ADMIN_ACCOUNT);
     await page.waitForURL("**/teacher/**");
     await openSettings(page);
 
-    const panel = page.getByRole("region", { name: "AI suggestions (Groq)" });
-    await expect(panel.getByTestId("groq-server")).toHaveText(/^(Configured|Not configured)$/);
-    await expect(panel.getByTestId("groq-classroom")).toHaveText(/^(On|Off)$/);
-    await expect(panel.getByTestId("groq-status")).toHaveText(/^(Enabled|Disabled|Unavailable)$/);
+    const panel = page.getByRole("region", { name: "AI suggestions (Gemini)" });
+    await expect(panel.getByTestId("gemini-server")).toHaveText(/^(Configured|Not configured)$/);
+    await expect(panel.getByTestId("gemini-classroom")).toHaveText(/^(On|Off)$/);
+    await expect(panel.getByTestId("gemini-status")).toHaveText(/^(Enabled|Disabled|Unavailable)$/);
     await expect(panel.getByText("It cannot be viewed or edited here.")).toBeVisible();
     await expect(page.getByRole("switch", { name: "Allow AI suggestions" })).toBeVisible();
 
@@ -95,7 +95,7 @@ describe("teacher settings: Groq", () => {
     expect((await api(request, token, "/teacher-admin/settings")).status()).toBe(403);
     const write = await api(request, token, "/teacher-admin/settings", {
       method: "PATCH",
-      data: { settings: { "features.groq_advisory": true } },
+      data: { settings: { "features.ai_advisory": true } },
     });
     expect(write.status()).toBe(403);
   });
@@ -113,7 +113,7 @@ describe("teacher settings: Groq", () => {
 
     test("turning it off stops advice everywhere, keeps the report, and is audited", async ({ page, request }) => {
       const token = await accessToken(request);
-      const original = (await (await api(request, token, "/teacher-admin/settings")).json()).data.groq
+      const original = (await (await api(request, token, "/teacher-admin/settings")).json()).data.gemini
         .classroom_enabled;
 
       try {
@@ -127,7 +127,7 @@ describe("teacher settings: Groq", () => {
           await expect(page.getByRole("status").filter({ hasText: "AI suggestions turned off." })).toBeVisible();
         }
         await expect(toggle).toHaveAttribute("aria-checked", "false");
-        await expect(page.getByTestId("groq-classroom")).toHaveText("Off");
+        await expect(page.getByTestId("gemini-classroom")).toHaveText("Off");
 
         // Persisted: a fresh page reads Off from the server.
         await page.reload();
@@ -141,7 +141,7 @@ describe("teacher settings: Groq", () => {
         expect([503, 422]).toContain(insight.status());
         const summary = await api(request, token, "/teacher-admin/reports/summary", { method: "POST", data: {} });
         expect(summary.status()).toBe(503);
-        expect((await summary.json()).error.code).toBe("groq_assistance_unavailable");
+        expect((await summary.json()).error.code).toBe("ai_assistance_unavailable");
 
         // The deterministic report does not notice.
         expect((await api(request, token, "/teacher-admin/reports/overview")).status()).toBe(200);
@@ -153,7 +153,7 @@ describe("teacher settings: Groq", () => {
       } finally {
         await api(request, token, "/teacher-admin/settings", {
           method: "PATCH",
-          data: { settings: { "features.groq_advisory": original } },
+          data: { settings: { "features.ai_advisory": original } },
         });
       }
     });

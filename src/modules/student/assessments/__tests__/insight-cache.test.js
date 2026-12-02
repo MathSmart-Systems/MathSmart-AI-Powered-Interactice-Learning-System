@@ -30,7 +30,7 @@ afterEach(() => {
 const ATTEMPT = "11111111-1111-4111-8111-111111111111";
 const FEEDBACK = {
   feedback_text: "You are close on fractions.",
-  provider: "groq",
+  provider: "gemini",
   model: "a-model",
   generated_at: "2026-09-21T00:00:00Z",
 };
@@ -77,7 +77,7 @@ describe("insight cache", () => {
     const storage = fakeStorage();
     withWindow(storage);
 
-    writeInsight(ATTEMPT, { provider: "groq" });
+    writeInsight(ATTEMPT, { provider: "gemini" });
     writeInsight(ATTEMPT, null);
 
     assert.equal(storage.entries.size, 0);
@@ -87,8 +87,8 @@ describe("insight cache", () => {
     const storage = fakeStorage();
     withWindow(storage);
     storage.entries.set(
-      "mathsmart:assessment-insight:v1:" + ATTEMPT,
-      JSON.stringify({ provider: "groq" }),
+      "mathsmart:assessment-insight:v2:" + ATTEMPT,
+      JSON.stringify({ provider: "gemini" }),
     );
 
     assert.equal(readInsight(ATTEMPT), null);
@@ -97,7 +97,7 @@ describe("insight cache", () => {
   it("ignores an entry that is not readable as JSON", () => {
     const storage = fakeStorage();
     withWindow(storage);
-    storage.entries.set("mathsmart:assessment-insight:v1:" + ATTEMPT, "{not json");
+    storage.entries.set("mathsmart:assessment-insight:v2:" + ATTEMPT, "{not json");
 
     assert.equal(readInsight(ATTEMPT), null);
   });

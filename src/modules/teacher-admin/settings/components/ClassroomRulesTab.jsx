@@ -18,8 +18,8 @@ import {
   MIN_INTERVENTION_ATTEMPTS,
   MIN_PASSING_THRESHOLD,
 } from "../utils/constants.js";
-import { describeSettingsAudit } from "../utils/groq-status.js";
-import { GroqSettingPanel } from "./GroqSettingPanel.jsx";
+import { describeSettingsAudit } from "../utils/gemini-status.js";
+import { GeminiSettingPanel } from "./GeminiSettingPanel.jsx";
 
 function formatAuditTime(isoString) {
   if (!isoString) return "Recently";
@@ -44,9 +44,9 @@ export function ClassroomRulesTab({
   setPassingThreshold,
   autoInterventionAttempts,
   setAutoInterventionAttempts,
-  groq,
-  savingGroq,
-  onGroqChange,
+  gemini,
+  savingGemini,
+  onGeminiChange,
   fieldErrors,
   setFieldErrors,
   saving,
@@ -240,7 +240,7 @@ export function ClassroomRulesTab({
         </div>
       </form>
 
-      <GroqSettingPanel groq={groq} saving={savingGroq} onChange={onGroqChange} />
+      <GeminiSettingPanel gemini={gemini} saving={savingGemini} onChange={onGeminiChange} />
 
       {/* Section 4: Recent Changes History */}
       <div className="bg-card rounded-xl border border-border shadow-xs overflow-hidden transition-colors">

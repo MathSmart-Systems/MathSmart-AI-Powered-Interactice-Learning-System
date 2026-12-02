@@ -1,5 +1,5 @@
 /**
- * Advisory Groq AI student feedback helpers.
+ * Advisory Gemini AI student feedback helpers.
  *
  * Prepares request payloads adhering strictly to the backend
  * `StudentFeedbackRequest` schema:
@@ -38,7 +38,7 @@ export function buildFeedbackPayload({
 }
 
 /**
- * Build rich, structured assessment context so Groq understands the exact assessment,
+ * Build rich, structured assessment context so Gemini understands the exact assessment,
  * what was tested, and the difference in performance between competencies.
  */
 export function buildAssessmentFeedbackContext({
@@ -110,7 +110,6 @@ export function buildAssessmentFeedbackContext({
       : null,
     diffSection,
     focusNotice,
-    `Provide a personalized, encouraging 2-paragraph summary tailored for a Grade 6 learner. Point out the specific difference between what they mastered and where they can improve, with a clear next step. Avoid raw tables, UUIDs, or test codes.`,
   ]
     .filter(Boolean)
     .join(" ")
@@ -130,12 +129,12 @@ export function getMockFeedback({ score = 50 } = {}) {
     feedback_text: text,
     friendly_tip: null,
     encouragement: null,
-    // "mock", not "groq". This text was written here, in this file, by a
-    // developer — labelling it as Groq output made a canned sentence
+    // "mock", not "gemini". This text was written here, in this file, by a
+    // developer — labelling it as Gemini output made a canned sentence
     // indistinguishable from a real one on screen, and the only tell was a
     // model name nobody reads.
     provider: "mock",
-    model: "mock-groq-model",
+    model: "mock-gemini-model",
     generated_at: new Date().toISOString(),
     confidence_score: null,
   };

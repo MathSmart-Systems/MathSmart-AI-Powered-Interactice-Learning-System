@@ -55,13 +55,12 @@ INSTRUCTIONS = (
     "in the evidence and you must not refer to individual learners. "
     "Answer with a single JSON object and nothing else: no Markdown, no code "
     "fence, no commentary. Use exactly these keys: "
-    '"overview" (at most two short sentences explaining what the figures show), '
+    '"overview" (one short sentence explaining what the figures show), '
     '"patterns" (an array of at most 2 short strings, each naming a likely '
     "misunderstanding behind the most-missed questions and citing a number "
     "from the evidence, such as how many answers were incorrect), "
-    '"actions" (an array of at most 3 short, practical things to do with the '
-    "whole class). "
-    "Keep the whole object under 120 words. Use plain classroom English. "
+    '"actions" (an array with one short class activity that addresses the main pattern). '
+    "Aim for 65 words total. Use plain classroom English. "
     "Never use asterisks, hashes, bullet characters, tables, links or any "
     "other markup. Do not repeat a point, do not summarise at the end, and do "
     "not add encouragement or motivational remarks."

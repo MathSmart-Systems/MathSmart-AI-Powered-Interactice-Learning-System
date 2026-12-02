@@ -4,9 +4,9 @@ import { STUDENT_ACCOUNT, hasAccount, signIn } from "../support/accounts.js";
 import { present, scrollBelowTheFold } from "../support/student-place.js";
 
 /**
- * What a learner sees when Groq is switched on, and when it is not.
+ * What a learner sees when Gemini is switched on, and when it is not.
  *
- * The rest of the suite runs with `GROQ_ENABLED=false`, which proves the
+ * The rest of the suite runs with `GEMINI_ENABLED=false`, which proves the
  * fallbacks but leaves the enabled path unproven — the branch that actually
  * renders advisory text had no automated cover at all. Asking a real provider
  * would make the result depend on a paid third party and on whatever wording
@@ -28,7 +28,7 @@ function advisoryBody(field, text) {
   return {
     data: {
       [field]: text,
-      provider: "groq",
+      provider: "gemini",
       model: "stubbed-model",
       generated_at: new Date().toISOString(),
       confidence_score: null,
@@ -42,7 +42,7 @@ function advisoryBody(field, text) {
  * The application is served from one port and the API from another, so every
  * one of these calls is cross-origin. A fulfilled route does not inherit the
  * API's CORS headers, and without them the browser discards the reply before
- * any code sees it — which looks exactly like Groq being unavailable and would
+ * any code sees it — which looks exactly like Gemini being unavailable and would
  * have made these tests pass for the wrong reason.
  */
 const CORS = {
@@ -62,13 +62,13 @@ function stub(page, pattern, reply) {
   });
 }
 
-/** The refusal every Groq-side failure collapses to. */
+/** The refusal every Gemini-side failure collapses to. */
 const UNAVAILABLE = {
   status: 503,
   contentType: "application/json",
   body: JSON.stringify({
     error: {
-      code: "groq_assistance_unavailable",
+      code: "ai_assistance_unavailable",
       message: "AI assistance is not available",
       request_id: "stub",
     },
@@ -129,11 +129,9 @@ describe("optional AI assistance", () => {
     await explain.click();
 
     await expect(
-      page.getByText("Check the bottom numbers before you add the top ones."),
+      page.getByRole("status").filter({ hasText: "AI tip: Check the bottom numbers before you add the top ones." }),
     ).toBeVisible({ timeout: 15_000 });
 
-    // Labelled, and labelled as advisory rather than as a result.
-    await expect(page.getByText(/AI help .* advisory only, your score is unchanged/)).toBeVisible();
   });
 
   test("an explanation never alters the deterministic verdict", async ({ page }) => {
@@ -175,7 +173,7 @@ describe("optional AI assistance", () => {
     await explain.click();
 
     await expect(
-      page.getByText(/The optional AI explanation is not available right now/),
+      page.getByText("No tip right now. Ask your teacher to go over this question with you."),
     ).toBeVisible({ timeout: 15_000 });
     expect(await page.getByText(/^(Correct|Not correct|Left blank)$/).count()).toBeGreaterThan(0);
   });
@@ -199,7 +197,7 @@ describe("optional AI assistance", () => {
     // Labelled as advisory, but no vendor and no model identifier: naming
     // either to a Grade 6 learner tells them nothing they can act on.
     await expect(page.getByText("Advisory", { exact: true })).toBeVisible();
-    await expect(page.getByText(/powered by Groq/)).toHaveCount(0);
+    await expect(page.getByText(/powered by Gemini/)).toHaveCount(0);
     await expect(page.getByText(/gpt|openai|model/i)).toHaveCount(0);
   });
 
@@ -243,14 +241,11 @@ describe("optional AI assistance", () => {
     test.skip(!(await present(hint, 5_000)), "this question offers no hint");
     await hint.click();
 
-    await expect(page.getByText("Optional AI help")).toBeVisible({ timeout: 15_000 });
     await expect(
-      page.getByText("Try thinking of the quarters as slices of one cake."),
-    ).toBeVisible();
+      page.getByText("AI hint: Try thinking of the quarters as slices of one cake."),
+    ).toBeVisible({ timeout: 15_000 });
 
-    // The authored hint is still there. It is the one that counts, and the
-    // rephrasing never replaces it.
-    await expect(page.getByText(/Look at the bottom numbers first/)).toBeVisible();
+    await expect(page.getByText(/Look at the bottom numbers first/)).toHaveCount(0);
   });
 
   test("a hint with no AI wording shows the authored hint and no error", async ({ page }) => {
@@ -280,7 +275,7 @@ describe("optional AI assistance", () => {
       timeout: 15_000,
     });
     // Silence, not an apology: nothing failed, there is simply no rephrasing.
-    await expect(page.getByText("Optional AI help")).toHaveCount(0);
+    await expect(page.getByText("AI hint:")).toHaveCount(0);
     await expect(page.getByText(/did not arrive/)).toHaveCount(0);
   });
 
@@ -310,10 +305,11 @@ describe("optional AI assistance", () => {
   // ─── Activities: explaining a wrong answer in the player ─────────
 
   test("an enabled player explanation is labelled a suggestion", async ({ page }) => {
+    const tip = "You added the bottom numbers. Change 1/2 to 2/4, then add only the top numbers.";
     await stub(page, "**/ai/incorrect-answer-explanation", {
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(advisoryBody("explanation", "Add the top numbers only.")),
+      body: JSON.stringify(advisoryBody("explanation", tip)),
     });
 
     test.skip(!(await openAnActivity(page)), "no activity is open to this learner");
@@ -328,16 +324,14 @@ describe("optional AI assistance", () => {
     test.skip(!(await present(check, 3_000)), "this answer was already checked");
     await check.click();
 
-    await expect(page.getByText(/Not quite/).first()).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("AI suggestion", { exact: true })).toBeVisible({
-      timeout: 15_000,
-    });
-
-    // Twice on purpose: once on screen, and once in the polite live region so
-    // a screen-reader user hears it arrive. `exact` separates the visible
-    // paragraph from the announcement, which prefixes it.
-    await expect(page.getByText("Add the top numbers only.", { exact: true })).toBeVisible();
-    await expect(page.getByText("Optional AI suggestion: Add the top numbers only.")).toBeAttached();
+    const feedback = page.getByRole("region", { name: "Answer feedback" });
+    await expect(feedback.getByRole("heading", { name: "Not quite yet." })).toBeVisible();
+    await expect(feedback.getByRole("paragraph")).toHaveText(
+      `AI tip: ${tip}`,
+      { timeout: 15_000 },
+    );
+    await expect(page.locator('[aria-live="polite"].sr-only')
+      .filter({ hasText: `AI tip: ${tip}` })).toBeAttached();
   });
 
   // ─── The summary is written once ─────────────────────────────────

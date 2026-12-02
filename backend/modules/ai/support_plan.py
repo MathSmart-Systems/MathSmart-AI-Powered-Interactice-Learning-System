@@ -42,15 +42,14 @@ MAX_TOKENS = 900
 INSTRUCTIONS = (
     "Answer with a single JSON object and nothing else: no Markdown, no code "
     "fence, no commentary. Use exactly these keys: "
-    '"gap" (one sentence naming the specific misunderstanding), '
-    '"strategies" (an array of at most 3 strings, each one or two short '
-    'sentences describing something the teacher can do), '
+    '"gap" (one sentence explaining the misunderstanding supported by the evidence), '
+    '"strategies" (an array with one short teaching step that addresses the gap), '
     '"scaffold" (one sentence describing a concrete scaffold, manipulative or '
     'drawing that makes the idea visible), '
     '"next_check" (one sentence naming how the teacher can tell it worked). '
     "Use plain classroom English a Grade 6 teacher would use. Never use "
     "asterisks, hashes, bullet characters, tables or any other markup. Keep "
-    "the whole object under 180 words."
+    "the whole object under 70 words. Leave uncertain details out."
 )
 
 #: Markup a model reaches for even when told not to. Stripped rather than
