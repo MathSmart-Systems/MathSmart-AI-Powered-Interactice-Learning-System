@@ -210,9 +210,10 @@ select ok(has_table_privilege('service_role', 'app.student_profiles'::regclass, 
 --                            and nothing else: one integer for the caller's
 --                            own open cases, read past a table learners may
 --                            not select from.
---   groq_advisory_enabled    one boolean: whether the classroom setting allows
---                            Groq, asked by advisory calls made for learners,
---                            who may not read app.system_settings.
+--   ai_advisory_enabled      lets active callers read one boolean for the
+--                            classroom AI policy from private system settings.
+--   groq_advisory_enabled    keeps the previous boolean gateway available for
+--                            older backends.
 --   report_question_misses   per-question answer totals for Reports, reading
 --                            practice correctness a teacher may not select
 --                            directly; totals only, teachers only.
@@ -253,7 +254,7 @@ select is(
    join pg_namespace on pg_namespace.oid = pg_proc.pronamespace
    where pg_namespace.nspname = 'app'
      and pg_proc.prosecdef),
-  'activity_hint,archive_intervention,attach_intervention_advice,'
+  'activity_hint,ai_advisory_enabled,archive_intervention,attach_intervention_advice,'
   || 'authorize_reassessment,cancel_own_email_change,'
   || 'check_activity_answer,claim_assessment_submission_idempotency,'
   || 'clear_intervention_advice,complete_assessment_submission_idempotency,'
