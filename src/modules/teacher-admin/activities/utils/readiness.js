@@ -40,10 +40,7 @@ export const READINESS_REASONS = Object.freeze({
 const REASON_COPY = Object.freeze({
   [READINESS_REASONS.NO_QUESTIONS]: {
     headline: "No questions yet",
-    detail:
-      "A learner who starts this activity is handed nothing to answer and is then scored " +
-      "zero, and that zero counts toward the rule that opens an intervention. Choose its " +
-      "questions and it works.",
+    detail: "",
   },
   [READINESS_REASONS.DRAFT_QUESTION]: {
     headline: "A question is still a draft",

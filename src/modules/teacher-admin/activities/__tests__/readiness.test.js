@@ -53,7 +53,7 @@ describe("describeActivityReadiness", () => {
     assert.equal(result.reason, READINESS_REASONS.NO_QUESTIONS);
     assert.equal(result.label, "Not ready");
     assert.equal(result.headline, "No questions yet");
-    assert.match(result.detail, /Choose its questions/);
+    assert.equal(result.detail, "");
   });
 
   it("treats a missing or unreadable count as no questions", () => {

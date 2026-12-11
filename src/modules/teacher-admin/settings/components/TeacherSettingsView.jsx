@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Palette, RefreshCw, Settings, ShieldAlert, Sliders, User } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { Toast } from "@/modules/shared";
 
 import {
@@ -74,6 +75,8 @@ export function TeacherSettingsView() {
   const [activeTab, setActiveTab] = useState(SETTINGS_TABS.CLASSROOM);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [toast, setToast] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
 
@@ -136,12 +139,18 @@ export function TeacherSettingsView() {
 
   /** One load, used on arrival and by "Try again". */
   const load = useCallback(async () => {
-    const [user, settingsRes, profileRes] = await Promise.all([
+    const [accountResult, settingsResult, profileResult] = await Promise.allSettled([
       readSignedInAccount(),
       fetchSettings(),
       fetchOwnProfile(),
     ]);
-    return { user, settingsRes, profileRes };
+    return {
+      user: accountResult.status === "fulfilled" ? accountResult.value : null,
+      settingsRes: settingsResult.status === "fulfilled"
+        ? settingsResult.value
+        : { ok: false, error: "Settings could not be loaded. Try again." },
+      profileRes: profileResult.status === "fulfilled" ? profileResult.value : { ok: false },
+    };
   }, []);
 
   const apply = useCallback(
@@ -150,17 +159,26 @@ export function TeacherSettingsView() {
       if (profileRes.ok && profileRes.data) setProfile(profileRes.data);
 
       if (!settingsRes.ok) {
+        setSettingsLoaded(false);
         setFetchError(settingsRes.error || "Settings could not be loaded.");
         return;
       }
       const data = settingsRes.data || {};
-      if (data.thresholds?.activity_pass_percentage !== undefined) {
-        setPassingThreshold(Number(data.thresholds.activity_pass_percentage));
+      const nextThreshold = data.thresholds?.activity_pass_percentage;
+      const nextAttempts = data.intervention?.unsuccessful_attempts;
+      if (!validateSettingsDraft({
+        passingThreshold: nextThreshold,
+        autoInterventionAttempts: nextAttempts,
+      }).isValid) {
+        setSettingsLoaded(false);
+        setFetchError("Settings could not be loaded. Try again.");
+        return;
       }
-      if (data.intervention?.unsuccessful_attempts !== undefined) {
-        setAutoInterventionAttempts(Number(data.intervention.unsuccessful_attempts));
-      }
+      setPassingThreshold(Number(nextThreshold));
+      setAutoInterventionAttempts(Number(nextAttempts));
       setGemini(readGeminiStatus(data));
+      setFetchError(null);
+      setSettingsLoaded(true);
     },
     [readAccount],
   );
@@ -178,7 +196,12 @@ export function TeacherSettingsView() {
       applyTheme(currentPrefs.theme);
       if (arrival.tab) setActiveTab(arrival.tab);
       if (arrival.result) setToast(arrival.result);
-      setLoading(false);
+    }).catch(() => {
+      if (!active) return;
+      setSettingsLoaded(false);
+      setFetchError("Settings could not be loaded. Try again.");
+    }).finally(() => {
+      if (active) setLoading(false);
     });
 
     return () => {
@@ -187,8 +210,16 @@ export function TeacherSettingsView() {
   }, [load, apply]);
 
   const retry = async () => {
-    setFetchError(null);
-    apply(await load());
+    if (retrying) return;
+    setRetrying(true);
+    setSettingsLoaded(false);
+    try {
+      apply(await load());
+    } catch {
+      setFetchError("Settings could not be loaded. Try again.");
+    } finally {
+      setRetrying(false);
+    }
   };
 
   const loadAuditEvents = useCallback(async () => {
@@ -218,6 +249,7 @@ export function TeacherSettingsView() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (!settingsLoaded || retrying || saving) return;
 
     const validation = validateSettingsDraft({ passingThreshold, autoInterventionAttempts });
     if (!validation.isValid) {
@@ -227,11 +259,17 @@ export function TeacherSettingsView() {
 
     setFieldErrors({});
     setSaving(true);
-    const result = await updateSettings({
-      "thresholds.activity_pass_percentage": Number(passingThreshold),
-      "intervention.unsuccessful_attempts": Number(autoInterventionAttempts),
-    });
-    setSaving(false);
+    let result;
+    try {
+      result = await updateSettings({
+        "thresholds.activity_pass_percentage": Number(passingThreshold),
+        "intervention.unsuccessful_attempts": Number(autoInterventionAttempts),
+      });
+    } catch {
+      result = { ok: false };
+    } finally {
+      setSaving(false);
+    }
 
     if (!result.ok) {
       if (result.fields) setFieldErrors(result.fields);
@@ -307,14 +345,17 @@ export function TeacherSettingsView() {
             <ShieldAlert className="size-4 shrink-0" aria-hidden="true" />
             <span>{fetchError}</span>
           </div>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={retry}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            disabled={retrying}
+            className="shrink-0 gap-1.5"
           >
-            <RefreshCw className="size-3.5" aria-hidden="true" />
-            <span>Try again</span>
-          </button>
+            <RefreshCw className={`size-3.5 ${retrying ? "animate-spin motion-reduce:animate-none" : ""}`} aria-hidden="true" />
+            <span>{retrying ? "Retrying…" : "Try again"}</span>
+          </Button>
         </div>
       )}
 
@@ -363,26 +404,29 @@ export function TeacherSettingsView() {
       </nav>
 
       {activeTab === SETTINGS_TABS.CLASSROOM && (
-        <ClassroomRulesTab
-          passingThreshold={passingThreshold}
-          setPassingThreshold={setPassingThreshold}
-          autoInterventionAttempts={autoInterventionAttempts}
-          setAutoInterventionAttempts={setAutoInterventionAttempts}
-          gemini={gemini}
-          savingGemini={savingGemini}
-          onGeminiChange={handleGeminiChange}
-          fieldErrors={fieldErrors}
-          setFieldErrors={setFieldErrors}
-          saving={saving}
-          onSubmit={handleSubmit}
-          onRestoreDefaults={handleRestoreDefaults}
-          isAuditLogOpen={isAuditLogOpen}
-          onToggleAuditLog={handleToggleAuditLog}
-          auditEvents={auditEvents}
-          auditLoading={auditLoading}
-          auditError={auditError}
-          onRefreshAuditEvents={loadAuditEvents}
-        />
+        <fieldset disabled={!settingsLoaded || retrying} className="min-w-0">
+          <legend className="sr-only">Classroom settings</legend>
+          <ClassroomRulesTab
+            passingThreshold={passingThreshold}
+            setPassingThreshold={setPassingThreshold}
+            autoInterventionAttempts={autoInterventionAttempts}
+            setAutoInterventionAttempts={setAutoInterventionAttempts}
+            gemini={gemini}
+            savingGemini={savingGemini}
+            onGeminiChange={handleGeminiChange}
+            fieldErrors={fieldErrors}
+            setFieldErrors={setFieldErrors}
+            saving={saving}
+            onSubmit={handleSubmit}
+            onRestoreDefaults={handleRestoreDefaults}
+            isAuditLogOpen={isAuditLogOpen}
+            onToggleAuditLog={handleToggleAuditLog}
+            auditEvents={auditEvents}
+            auditLoading={auditLoading}
+            auditError={auditError}
+            onRefreshAuditEvents={loadAuditEvents}
+          />
+        </fieldset>
       )}
 
       {activeTab === SETTINGS_TABS.PROFILE && (
