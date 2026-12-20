@@ -46,7 +46,7 @@ function StatusTile({ icon: Icon, title, status }) {
  * parts have to share a line they cannot fit, and the name is what gets
  * squeezed.
  */
-export function ProfileView({ model }) {
+export function ProfileView({ model, learningRecord }) {
   const [fullName, setFullName] = useState(model.fullName ?? "");
   const [editOpen, setEditOpen] = useState(false);
 
@@ -128,6 +128,8 @@ export function ProfileView({ model }) {
           </CardContent>
         </Card>
       </section>
+
+      {learningRecord}
 
       <section aria-labelledby="profile-status-heading">
         <Card>

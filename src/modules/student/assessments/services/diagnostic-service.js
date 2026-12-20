@@ -70,7 +70,7 @@ async function accessToken() {
   return data.session.access_token;
 }
 
-async function request(path, { method = "GET", body, idempotencyKey } = {}) {
+async function request(path, { method = "GET", body, idempotencyKey, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   let apiUrl;
 
   try {
@@ -98,7 +98,7 @@ async function request(path, { method = "GET", body, idempotencyKey } = {}) {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     throw new AssessmentError(
@@ -650,7 +650,7 @@ export async function getStudentFeedback({
  * the database recorded at submission. It does not include the correct answer,
  * and cannot: the column that holds it is not granted to the API connection.
  */
-export async function loadAttemptReview(attemptId) {
+export async function loadAttemptReview(attemptId, { timeoutMs } = {}) {
   if (!attemptId) {
     throw new AssessmentError("This attempt could not be found.", { status: 404 });
   }
@@ -660,7 +660,7 @@ export async function loadAttemptReview(attemptId) {
     return [];
   }
 
-  const data = await request(`/assessment-attempts/${attemptId}/review`);
+  const data = await request(`/assessment-attempts/${attemptId}/review`, { timeoutMs });
   return Array.isArray(data) ? data : [];
 }
 

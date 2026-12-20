@@ -1,4 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
+import { ProfileLearningRecordSkeleton } from "./ProfileLearningRecord";
 
 function Block({ className }) {
   return <div aria-hidden="true" className={`animate-pulse rounded bg-secondary ${className}`} />;
@@ -60,6 +61,8 @@ export function ProfileSkeleton() {
           </div>
         </CardContent>
       </Card>
+
+      <ProfileLearningRecordSkeleton />
 
       <Card>
         <CardContent className="flex flex-col gap-6">

@@ -19,8 +19,8 @@
  * which is correct rather than a shortcoming.
  */
 
-/** Summaries from before the short practice format are regenerated once. */
-const VERSION = "v2";
+/** Summaries from before the reviewed-answer feedback are regenerated once. */
+const VERSION = "v3";
 
 const PREFIX = `mathsmart:assessment-insight:${VERSION}:`;
 

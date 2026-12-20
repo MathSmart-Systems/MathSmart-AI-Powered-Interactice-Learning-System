@@ -22,13 +22,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { getStudentFeedback } from "../services/diagnostic-service";
+import { getStudentFeedback, loadAttemptReview } from "../services/diagnostic-service";
 import { buildAssessmentFeedbackContext } from "../services/diagnostic-feedback";
 import { styleForBand } from "../utils/format";
 import { readInsight, writeInsight } from "../utils/insight-cache";
+import { buildProficiencyReview, selectReviewedMistake } from "../utils/proficiency-review";
 
 import { AnswerReview } from "./AnswerReview";
-import { FeedbackMarkdown } from "./FeedbackMarkdown";
 
 export function DiagnosticResultsView({
   result,
@@ -37,15 +37,14 @@ export function DiagnosticResultsView({
   showReview = false,
   onShowReviewChange,
 }) {
-  const [feedback, setFeedback] = useState(null);
-  const [feedbackLoading, setFeedbackLoading] = useState(true);
-  const [feedbackUnavailable, setFeedbackUnavailable] = useState(false);
+  const [feedbackState, setFeedbackState] = useState(null);
   const [focusedCompetency, setFocusedCompetency] = useState(null);
 
   const gaps = useMemo(
     () => result?.domain_scores?.filter((entry) => entry.gap_identified) ?? [],
     [result?.domain_scores],
   );
+  const proficiency = useMemo(() => buildProficiencyReview(result), [result]);
   const primaryActionHref =
     result?.next_action?.type === "dashboard"
       ? "/student/dashboard"
@@ -63,61 +62,51 @@ export function DiagnosticResultsView({
   // summary rewrite itself as they explored the table, which is the same
   // unsettled feeling by another route; highlighting a row is now only that.
   const attemptId = result?.attempt_id ?? null;
+  const feedbackLoading = feedbackState?.attemptId !== attemptId;
+  const feedback = feedbackLoading ? null : feedbackState?.feedback;
 
   useEffect(() => {
     if (!result) return undefined;
 
     let cancelled = false;
 
-    const dominantBand =
-      gaps.length === 0
-        ? "Mastered"
-        : gaps[0]?.mastery_band ?? "Needs Improvement";
+    async function reviewAttempt() {
+      const remembered = readInsight(attemptId);
+      if (remembered) return remembered;
+      // Include one actual wrong answer when the review is available. A slow or
+      // unavailable review still leaves the original score-based advice usable.
+      const reviewed = attemptId && proficiency.gap
+        ? await loadAttemptReview(attemptId, { timeoutMs: 3000 }).catch(() => [])
+        : [];
+      if (cancelled) return null;
+      const mistake = selectReviewedMistake(reviewed, proficiency.gap?.competency_id);
+      const context = buildAssessmentFeedbackContext({
+        assessmentTitle,
+        percentage: result.percentage,
+        totalScore: result.total_score,
+        maxScore: result.max_score,
+        domainScores: result.domain_scores,
+        reviewedMistake: mistake,
+      });
+      const response = await getStudentFeedback({
+        score: result.percentage,
+        masteryBand: proficiency.gap?.mastery_band ?? (gaps.length === 0 ? "Mastered" : null),
+        displayContext: context,
+      });
+      if (response?.feedback_text) writeInsight(attemptId, response);
+      return response;
+    }
 
-    const context = buildAssessmentFeedbackContext({
-      assessmentTitle,
-      percentage: result.percentage,
-      totalScore: result.total_score,
-      maxScore: result.max_score,
-      domainScores: result.domain_scores,
-    });
-
-    // The remembered answer travels the same path as a fresh one, so every
-    // state change still happens in a callback. Setting state straight from
-    // the effect body is what React asks callers not to do.
-    const remembered = readInsight(attemptId);
-    const pending = remembered
-      ? Promise.resolve(remembered)
-      : getStudentFeedback({
-          score: result.percentage,
-          masteryBand: dominantBand,
-          displayContext: context,
-        }).then((res) => {
-          if (res?.feedback_text) writeInsight(attemptId, res);
-          return res;
-        });
-
-    pending
-      .then((res) => {
-        if (cancelled) return;
-        if (res?.feedback_text) {
-          setFeedback(res);
-          setFeedbackUnavailable(false);
-        } else {
-          setFeedbackUnavailable(true);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setFeedbackUnavailable(true);
-      })
-      .finally(() => {
-        if (!cancelled) setFeedbackLoading(false);
+    reviewAttempt()
+      .catch(() => null)
+      .then((response) => {
+        if (!cancelled) setFeedbackState({ attemptId, feedback: response });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [attemptId, assessmentTitle, gaps, result]);
+  }, [attemptId, assessmentTitle, gaps, proficiency, result]);
 
   if (!result) return null;
 
@@ -186,78 +175,58 @@ export function DiagnosticResultsView({
         </Card>
       </div>
 
-      <Card className="border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.03] shadow-sm">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-7 items-center justify-center rounded-md bg-primary/10 text-primary">
-              <Sparkles aria-hidden="true" className="size-4" />
-            </span>
-            <div>
-              <CardTitle as="h2" className="text-base font-semibold text-foreground">
-                Personalized Learning Insights
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Advisory summary to guide your next learning steps
-              </CardDescription>
-            </div>
+      <Card>
+        <CardHeader className="flex flex-wrap items-start justify-between gap-3 sm:flex-row">
+          <div className="space-y-1">
+            <CardTitle as="h2" className="font-display text-xl font-semibold">
+              AI proficiency insights
+            </CardTitle>
+            <CardDescription>Feedback based on your marked assessment.</CardDescription>
           </div>
-          <div className="flex items-center gap-2">
-            {focusedCompetency && (
-              <Badge
-                variant="secondary"
-                className="flex items-center gap-1 text-xs cursor-pointer hover:bg-secondary/80"
-                onClick={() => setFocusedCompetency(null)}
-                title="Click to clear competency focus"
-              >
-                <span>Focus: {focusedCompetency}</span>
-                <span aria-hidden="true" className="font-bold">×</span>
-              </Badge>
-            )}
-            <Badge
-              variant="outline"
-              className="border-primary/30 bg-primary/5 text-xs font-normal text-primary"
-            >
-              Advisory
-            </Badge>
-          </div>
+          <Badge variant="outline" className="border-primary/30 bg-primary/5 text-primary">
+            Advisory
+          </Badge>
         </CardHeader>
-        <CardContent className="pt-1">
-          {feedbackLoading ? (
-            <div
-              className="flex flex-col gap-2 py-2"
-              role="status"
-              aria-label="Generating learning insights"
-            >
-              <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
-              <div className="h-4 w-5/6 animate-pulse rounded bg-muted" />
-              <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
-              <p className="mt-1 animate-pulse text-xs text-muted-foreground">
-                Writing your summary…
-              </p>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3 rounded-lg bg-secondary px-4 py-3">
+            <strong className="text-2xl font-semibold tabular-nums">{result.percentage}%</strong>
+            <div>
+              <p className="text-sm font-semibold">{proficiency.proficiency}</p>
+              <p className="text-xs text-muted-foreground">Official assessment score</p>
             </div>
-          ) : feedback?.feedback_text ? (
-            <div className="flex flex-col gap-3">
-              <FeedbackMarkdown content={feedback.feedback_text} />
-              {/* No provider name, no model identifier. Naming the vendor and
-                  its model to a Grade 6 learner tells them nothing they can
-                  act on and puts deployment configuration on a page a child
-                  reads. The panel is already headed "Personalized Learning
-                  Insights" and badged "Advisory", which is the part that
-                  matters: this is a suggestion, and the scores above are not.
-                  Sample text still says so, because a canned sentence must
-                  never pass for a real one. */}
-              {feedback.provider === "mock" ? (
-                <p className="border-t border-border/60 pt-2.5 text-[11px] text-muted-foreground">
-                  Sample text for local development — not AI output
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="rounded-xl border border-border bg-background p-3">
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-primary">
+                <CheckCircle2 aria-hidden="true" className="size-4" /> Your strength
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed">{proficiency.strength}</p>
+            </div>
+            <div className="rounded-xl border border-border bg-background p-3" aria-live="polite">
+              <h3 className="text-sm font-semibold">{proficiency.gap ? "Why and how to improve" : "AI suggestion"}</h3>
+              {feedbackLoading ? (
+                <p role="status" className="mt-2 text-sm text-muted-foreground">Writing your suggestion…</p>
+              ) : feedback?.feedback_text ? (
+                <p className="mt-2 text-sm leading-relaxed">{feedback.feedback_text}</p>
+              ) : (
+                <p className="mt-2 text-sm leading-relaxed">
+                  {proficiency.gap
+                    ? `Review the questions you missed in ${proficiency.gap.domain}.`
+                    : "Review your answers to check how you solved them."}
                 </p>
+              )}
+              {!feedbackLoading && !feedback?.feedback_text ? (
+                <p className="mt-2 text-xs text-muted-foreground">AI assistance is currently unavailable.</p>
               ) : null}
             </div>
-          ) : (
-            <p className="py-1 text-xs text-muted-foreground">
-              AI assistance is currently unavailable. Your official scores and
-              competency breakdown below are complete.
-            </p>
-          )}
+            <div className="rounded-xl border border-border bg-background p-3">
+              <h3 className="text-sm font-semibold text-primary">Next step</h3>
+              <p className="mt-2 text-sm leading-relaxed">{proficiency.nextStep}</p>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {feedback?.provider === "mock" ? "Sample advice for local development." : "AI advice is optional. Your marked score is official."}
+          </p>
         </CardContent>
       </Card>
 
@@ -294,7 +263,7 @@ export function DiagnosticResultsView({
                     title={
                       isFocused
                         ? "Click to clear focus"
-                        : `Click to focus AI insights on ${entry.domain}`
+                        : `Click to highlight ${entry.domain}`
                     }
                   >
                     {entry.domain}
@@ -336,7 +305,7 @@ export function DiagnosticResultsView({
                       }
                       className="text-[11px] text-muted-foreground hover:text-primary transition-colors cursor-pointer underline-offset-2 hover:underline"
                     >
-                      {isFocused ? "Clear focus" : "Focus AI insights"}
+                      {isFocused ? "Clear focus" : "Focus topic"}
                     </button>
                     <Badge
                       variant="outline"

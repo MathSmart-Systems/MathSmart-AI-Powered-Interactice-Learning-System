@@ -48,6 +48,7 @@ export function buildAssessmentFeedbackContext({
   maxScore = null,
   domainScores = [],
   focusedCompetency = null,
+  reviewedMistake = null,
 } = {}) {
   const cleanTitle = (assessmentTitle || "Grade 6 Diagnostic Assessment")
     .replace(/\s*\(ID\s+[A-Za-z0-9-]+\)/gi, "")
@@ -100,7 +101,10 @@ export function buildAssessmentFeedbackContext({
         ? `Topics assessed: ${allCleanNames.join(", ")}.`
         : "";
 
-  return [
+  const mistakeNotice = reviewedMistake
+    ? ` Recorded incorrect answer: question ${JSON.stringify(reviewedMistake.question)}; submitted answer ${JSON.stringify(reviewedMistake.answer)}. Explain the missed rule and one next step without giving the final answer.`
+    : "";
+  const summary = [
     `Assessment: "${cleanTitle}".`,
     `Overall result: ${percentage}%${totalScore != null && maxScore != null ? ` (${totalScore}/${maxScore} points)` : ""}.`,
     mastered.length > 0 ? `Mastered areas: ${mastered.join(", ")}.` : null,
@@ -112,8 +116,9 @@ export function buildAssessmentFeedbackContext({
     focusNotice,
   ]
     .filter(Boolean)
-    .join(" ")
-    .slice(0, 2000);
+    .join(" ");
+
+  return summary.slice(0, Math.max(0, 2000 - mistakeNotice.length)) + mistakeNotice.slice(0, 2000);
 }
 
 export function getMockFeedback({ score = 50 } = {}) {

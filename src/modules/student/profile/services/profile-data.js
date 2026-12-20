@@ -132,6 +132,9 @@ export async function readProfile() {
     return { state: PROFILE_STATE.ERROR, reason: "session" };
   }
 
+  // Start the supporting progress read alongside identity and enrolment. Its
+  // own Suspense boundary lets the profile render before a slow progress API.
+  const progress = readFromApi("/progress/me", token, base);
   const [learner, account] = await Promise.all([
     readFromApi("/students/me", token, base),
     readFromApi("/auth/me", token, base),
@@ -151,5 +154,7 @@ export async function readProfile() {
   return {
     state: PROFILE_STATE.READY,
     model: buildProfileModel({ learner: learner.data, account: identity, avatarUrl }),
+    studentId: learner.data?.student_id ?? null,
+    progress,
   };
 }

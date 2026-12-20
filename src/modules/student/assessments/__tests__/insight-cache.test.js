@@ -87,7 +87,7 @@ describe("insight cache", () => {
     const storage = fakeStorage();
     withWindow(storage);
     storage.entries.set(
-      "mathsmart:assessment-insight:v2:" + ATTEMPT,
+      "mathsmart:assessment-insight:v3:" + ATTEMPT,
       JSON.stringify({ provider: "gemini" }),
     );
 
@@ -97,8 +97,15 @@ describe("insight cache", () => {
   it("ignores an entry that is not readable as JSON", () => {
     const storage = fakeStorage();
     withWindow(storage);
-    storage.entries.set("mathsmart:assessment-insight:v2:" + ATTEMPT, "{not json");
+    storage.entries.set("mathsmart:assessment-insight:v3:" + ATTEMPT, "{not json");
 
+    assert.equal(readInsight(ATTEMPT), null);
+  });
+
+  it("regenerates a summary saved before reviewed-answer context was added", () => {
+    const storage = fakeStorage();
+    withWindow(storage);
+    storage.entries.set("mathsmart:assessment-insight:v2:" + ATTEMPT, JSON.stringify(FEEDBACK));
     assert.equal(readInsight(ATTEMPT), null);
   });
 
