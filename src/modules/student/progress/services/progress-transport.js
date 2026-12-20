@@ -1,3 +1,4 @@
+import { HISTORY_PAGE_SIZE, HISTORY_TAB_LIST } from "../utils/constants.js";
 import { buildProgressModel } from "../utils/progress-model.js";
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -92,4 +93,30 @@ export async function readProgressFromApi({ base, token, fetchImpl = fetch }) {
   } catch {
     return { state: PROGRESS_STATE.ERROR, reason: "malformed" };
   }
+}
+
+
+export async function readHistoryFromApi({ base, token, category, page, fetchImpl = fetch }) {
+  if (!base || !token || !HISTORY_TAB_LIST.some((tab) => tab.value === category) ||
+      !Number.isSafeInteger(page) || page < 1 || page > 2147483647) return null;
+
+  const query = new URLSearchParams({ type: category, page, page_size: HISTORY_PAGE_SIZE });
+  const { ok, data } = await readFromApi(`/progress/me/history?${query}`, token, base, fetchImpl);
+  if (!ok || !isRecord(data) || !data.student_id || data.category !== category ||
+      data.page !== page || data.page_size !== HISTORY_PAGE_SIZE || !Array.isArray(data.records) ||
+      !isRecord(data.counts)) return null;
+
+  const validCounts = HISTORY_TAB_LIST.every(({ value }) =>
+    Number.isSafeInteger(data.counts[value]) && data.counts[value] >= 0
+  );
+  const validRecords = data.records.every((row) =>
+    isRecord(row) && typeof row.id === "string" &&
+    HISTORY_TAB_LIST.some((tab) => tab.value !== "all" && tab.value === row.category) &&
+    (category === "all" || row.category === category) &&
+    (row.title === null || typeof row.title === "string") &&
+    (row.score === null || Number.isFinite(row.score)) &&
+    ["submitted", "scored", "completed"].includes(row.status) &&
+    typeof row.date === "string" && Number.isFinite(Date.parse(row.date))
+  );
+  return validCounts && validRecords ? data : null;
 }

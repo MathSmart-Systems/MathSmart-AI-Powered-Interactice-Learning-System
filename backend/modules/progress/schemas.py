@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -73,3 +73,26 @@ class LearnerProgress(BaseModel):
     recommended_next_action: dict[str, Any] | None = None
     competencies: list[CompetencyProgress] = []
     recent_activity: list[RecentActivity] = []
+
+
+HistoryCategory = Literal["all", "lessons", "quizzes", "activities", "assessments"]
+
+
+class LearningRecord(BaseModel):
+    id: UUID
+    resource_id: UUID
+    category: Literal["lessons", "quizzes", "activities", "assessments"]
+    kind: Literal["lesson", "activity", "unit_quiz", "diagnostic", "reassessment"] | None
+    title: str | None
+    date: datetime
+    score: float | None
+    status: Literal["submitted", "scored", "completed"]
+
+
+class LearningHistoryPage(BaseModel):
+    student_id: UUID
+    category: HistoryCategory
+    counts: dict[HistoryCategory, int]
+    page: int
+    page_size: int
+    records: list[LearningRecord]

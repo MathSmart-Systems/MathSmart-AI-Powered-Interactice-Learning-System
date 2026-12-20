@@ -180,8 +180,6 @@ describe("buildProgressModel Transformation", () => {
     assert.equal(model.recommendedAction.cta, "Continue Multiplication of Integers");
     assert.equal(model.recommendedAction.href, STUDENT_ROUTE.MY_LEARNING);
 
-    assert.ok(model.history.assessments.length >= 1);
-    assert.ok(model.history.activities.length >= 1);
     assert.equal(model.hasData, true);
   });
 
@@ -219,9 +217,6 @@ describe("buildProgressModel Transformation", () => {
     assert.equal(model.moduleCompletionPercent, 0);
     assert.equal(model.competencies.length, 0);
     assert.equal(model.masteredCount, 0);
-    assert.equal(model.history.assessments.length, 0);
-    assert.equal(model.history.modules.length, 0);
-    assert.equal(model.history.activities.length, 0);
   });
 
   it("preserves backend mastery bands and growth even when scores imply another result", () => {
@@ -260,7 +255,6 @@ describe("buildProgressModel Transformation", () => {
     assert.equal(model.competencies.length, 1);
     assert.equal(model.competencies[0].status.variant, "unscored");
     assert.equal(model.competencies[0].trajectory[0].label, "Attempt");
-    assert.equal(model.history.activities[0].title, "Interactive Activity");
   });
 });
 
@@ -514,130 +508,5 @@ describe("Module denominator", () => {
 
     assert.equal(model.totalModules, 9);
     assert.equal(model.moduleCompletionPercent, 100);
-  });
-});
-
-describe("Learning history de-duplication", () => {
-  const ATTEMPT_DATE = "2026-09-01T10:00:00Z";
-
-  it("records an attempt once even though the API reports it in two places", () => {
-    const model = buildProgressModel({
-      learner: mockLearner(),
-      progress: mockProgress({
-        competencies: [{
-          competency_id: COMPETENCY_ID_1,
-          competency_name: "Integer Addition and Subtraction",
-          current_score: 80,
-          mastery_band: "Mastered",
-          trajectory: [
-            { date: ATTEMPT_DATE, score: 80, label: "Unit Assessment" },
-          ],
-        }],
-        recent_activity: [
-          {
-            date: ATTEMPT_DATE,
-            label: "Unit Assessment",
-            score: 80,
-            title: "Unit Assessment: Integers",
-          },
-        ],
-      }),
-    });
-
-    assert.equal(model.history.assessments.length, 1);
-    // The recent-activity copy survives, because it is the one that carries
-    // the resource's real title.
-    assert.equal(model.history.assessments[0].title, "Unit Assessment: Integers");
-  });
-
-  it("keeps an attempt that only the competency trajectory reported", () => {
-    const model = buildProgressModel({
-      learner: mockLearner(),
-      progress: mockProgress({
-        competencies: [{
-          competency_id: COMPETENCY_ID_1,
-          competency_name: "Integer Addition and Subtraction",
-          current_score: 80,
-          mastery_band: "Mastered",
-          trajectory: [
-            { date: ATTEMPT_DATE, score: 80, label: "Unit Assessment" },
-            { date: "2026-07-01T10:00:00Z", score: 40, label: "Diagnostic Baseline" },
-          ],
-        }],
-        recent_activity: [
-          {
-            date: ATTEMPT_DATE,
-            label: "Unit Assessment",
-            score: 80,
-            title: "Unit Assessment: Integers",
-          },
-        ],
-      }),
-    });
-
-    assert.equal(model.history.assessments.length, 2);
-    // Newest first, so the de-duplicated September row leads the July one.
-    assert.deepEqual(
-      model.history.assessments.map((row) => row.scoreFormatted),
-      ["80%", "40%"],
-    );
-  });
-
-  it("does not collapse two competencies that were assessed identically", () => {
-    const sharedRow = { date: ATTEMPT_DATE, score: 75, label: "Unit Assessment" };
-    const model = buildProgressModel({
-      learner: mockLearner(),
-      progress: mockProgress({
-        competencies: [
-          {
-            competency_id: COMPETENCY_ID_1,
-            competency_name: "Integer Addition",
-            mastery_band: "Developing",
-            trajectory: [{ ...sharedRow }],
-          },
-          {
-            competency_id: COMPETENCY_ID_2,
-            competency_name: "Integer Division",
-            mastery_band: "Developing",
-            trajectory: [{ ...sharedRow }],
-          },
-        ],
-        recent_activity: [
-          { ...sharedRow, title: "Unit Assessment: Integers", resource_id: "act-1" },
-          { ...sharedRow, title: "Unit Assessment: Integers", resource_id: "act-1" },
-        ],
-      }),
-    });
-
-    assert.equal(model.history.assessments.length, 2);
-  });
-
-  it("gives repeated attempts at one activity distinct keys", () => {
-    const model = buildProgressModel({
-      learner: mockLearner(),
-      progress: mockProgress({
-        competencies: [],
-        recent_activity: [
-          { date: ATTEMPT_DATE, label: "Practice", score: 60, resource_id: "act-1" },
-          { date: "2026-09-02T10:00:00Z", label: "Practice", score: 80, resource_id: "act-1" },
-        ],
-      }),
-    });
-
-    const ids = model.history.activities.map((row) => row.id);
-    assert.equal(new Set(ids).size, 2);
-  });
-
-  it("does not print a path status where every other row prints a date", () => {
-    const model = buildProgressModel({
-      learner: mockLearner(),
-      progress: mockProgress({ recent_activity: [] }),
-      pathItems: [
-        { id: "p1", status: "completed", module: { id: "m1", title: "Fractions" } },
-      ],
-    });
-
-    assert.equal(model.history.modules.length, 1);
-    assert.equal(model.history.modules[0].dateFormatted, "No date recorded");
   });
 });

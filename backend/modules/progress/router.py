@@ -18,10 +18,10 @@ module only reports how many rows it landed on.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from app.dependencies import ActorDb, CurrentActor
 from middleware.auth import MathSmartRole
@@ -29,7 +29,10 @@ from middleware.errors import ApiError
 from modules.progress import repository
 from modules.progress.schemas import (
     CompetencyProgress,
+    HistoryCategory,
     LearnerProgress,
+    LearningHistoryPage,
+    LearningRecord,
     RecentActivity,
     TrajectoryPoint,
 )
@@ -220,6 +223,32 @@ async def read_own_progress(actor: CurrentActor, connection: ActorDb) -> dict[st
     body = await _progress_for(connection, student_id)
     body["data"]["active_intervention_count"] = await repository.own_support_count(connection)
     return body
+
+
+@router.get("/progress/me/history")
+async def read_own_history(
+    actor: CurrentActor,
+    connection: ActorDb,
+    category: Annotated[HistoryCategory, Query(alias="type")] = "all",
+    page: Annotated[int, Query(ge=1, le=2147483647)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 8,
+) -> dict[str, LearningHistoryPage]:
+    if actor.role is not MathSmartRole.STUDENT:
+        raise ApiError(403, "This action belongs to a learner")
+    student_id = await _own_student_id(connection, actor)
+    rows = await repository.learning_history(connection, student_id, category, page, page_size)
+    totals = rows[0]
+    return {"data": LearningHistoryPage(
+        student_id=student_id,
+        category=category,
+        counts={
+            "all": totals["total"], "lessons": totals["lessons"], "quizzes": totals["quizzes"],
+            "activities": totals["activities"], "assessments": totals["assessments"],
+        },
+        page=page,
+        page_size=page_size,
+        records=[LearningRecord(**row) for row in rows if row["id"] is not None],
+    )}
 
 
 @router.get("/progress/{student_id}")

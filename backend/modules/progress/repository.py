@@ -205,3 +205,59 @@ async def path_module_totals(connection: ActorConnection, student_id: UUID) -> t
     if row is None:
         return 0, 0
     return int(row["total_path_modules"] or 0), int(row["completed_path_modules"] or 0)
+
+
+# Each branch starts with evidence owned by this learner. Content RLS can hide
+# an archived resource's current title, so a missing title must not hide the
+# learner's attempt. Assessment snapshots preserve the title and type at start.
+_HISTORY_SQL = """
+with evidence as (
+  select attempt.attempt_id as id, attempt.assessment_id as resource_id,
+    cast(coalesce(attempt.assessment_type_snapshot, assessment.assessment_type) as text) as kind,
+    coalesce(attempt.assessment_payload ->> 'title', assessment.title) as title,
+    attempt.submitted_at as date, attempt.overall_score as score,
+    cast(attempt.status as text) as status
+  from app.assessment_attempts attempt
+  left join app.assessments assessment on assessment.assessment_id = attempt.assessment_id
+  where attempt.student_id = $1 and attempt.status in ('submitted', 'scored')
+  union all
+  select attempt.attempt_id, attempt.activity_id, 'activity', activity.title,
+    attempt.submitted_at, attempt.score_percentage, cast(attempt.status as text)
+  from app.activity_attempts attempt
+  left join app.activities activity on activity.activity_id = attempt.activity_id
+  where attempt.student_id = $1 and attempt.status in ('submitted', 'scored')
+  union all
+  select progress.progress_id, progress.module_id, 'lesson', lesson.title,
+    progress.completed_at, null, 'completed'
+  from app.student_module_progress progress
+  left join app.learning_modules lesson on lesson.module_id = progress.module_id
+  where progress.student_id = $1 and progress.is_complete
+), records as (
+  select evidence.*, case kind when 'unit_quiz' then 'quizzes'
+    when 'lesson' then 'lessons' when 'activity' then 'activities'
+    else 'assessments' end as category
+  from evidence
+), totals as (
+  select count(*) as total,
+    count(*) filter (where category = 'lessons') as lessons,
+    count(*) filter (where category = 'quizzes') as quizzes,
+    count(*) filter (where category = 'activities') as activities,
+    count(*) filter (where category = 'assessments') as assessments
+  from records
+), selected as (
+  select * from records where $2 = 'all' or category = $2
+  order by date desc, category, id
+  limit $3 offset $4
+)
+select totals.*, selected.* from totals left join selected on true
+order by date desc, category, id
+"""
+
+
+async def learning_history(
+    connection: ActorConnection, student_id: UUID, category: str, page: int, page_size: int
+) -> list[Any]:
+    """Counts and page come from one snapshot, including for an empty page."""
+    return await connection.fetch(
+        _HISTORY_SQL, student_id, category, page_size, (page - 1) * page_size
+    )

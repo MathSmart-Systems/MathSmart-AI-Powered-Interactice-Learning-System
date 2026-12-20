@@ -1,8 +1,15 @@
-import React from "react";
+import React, { Suspense } from "react";
 
-import { PROGRESS_STATE, readProgress } from "../services/progress-data.js";
+import { LearningHistoryTabs } from "./LearningHistoryTabs.jsx";
+
+import { PROGRESS_STATE, readHistory, readProgress } from "../services/progress-data.js";
 import { StudentProgressView } from "./StudentProgressView.jsx";
 import { ProgressNoProfile, ProgressServiceError } from "./ProgressStates.jsx";
+
+async function LearningHistory({ studentId }) {
+  const initialPage = await readHistory("all", 1);
+  return <LearningHistoryTabs studentId={studentId} initialPage={initialPage} />;
+}
 
 /**
  * Async Server Component that loads the authenticated student's progress
@@ -26,6 +33,10 @@ export async function StudentProgress() {
     <StudentProgressView
       model={result.model}
       pathUnavailable={result.pathUnavailable}
-    />
+    >
+      <Suspense fallback={<p role="status" className="p-5 text-sm">Loading learning history...</p>}>
+        <LearningHistory studentId={result.model.studentId} />
+      </Suspense>
+    </StudentProgressView>
   );
 }

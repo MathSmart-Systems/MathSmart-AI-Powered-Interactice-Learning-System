@@ -6,7 +6,6 @@ import { TriangleAlert } from "lucide-react";
 import { ProgressMetricCards } from "./ProgressMetricCards.jsx";
 import { RecommendedActionBanner } from "./RecommendedActionBanner.jsx";
 import { CompetencyMasteryTable } from "./CompetencyMasteryTable.jsx";
-import { LearningHistoryTabs } from "./LearningHistoryTabs.jsx";
 import { ProgressNoDiagnostic } from "./ProgressStates.jsx";
 
 /**
@@ -14,9 +13,14 @@ import { ProgressNoDiagnostic } from "./ProgressStates.jsx";
  * @param {object} props.model the normalized progress presentation model
  * @param {boolean} [props.pathUnavailable] true when the learning-path read failed
  */
-export function StudentProgressView({ model, pathUnavailable = false }) {
+export function StudentProgressView({ model, pathUnavailable = false, children }) {
   if (!model.hasData && model.diagnosticScore === null) {
-    return <ProgressNoDiagnostic />;
+    return (
+      <div className="mx-auto min-w-0 max-w-6xl space-y-8 pb-16">
+        <ProgressNoDiagnostic />
+        {children}
+      </div>
+    );
   }
 
   return (
@@ -61,7 +65,7 @@ export function StudentProgressView({ model, pathUnavailable = false }) {
       <CompetencyMasteryTable competencies={model.competencies} />
 
       {/* 5. Trajectory & Learning History Tabs */}
-      <LearningHistoryTabs history={model.history} />
+      {children}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
   PROGRESS_STATE,
+  readHistoryFromApi,
   readProgressFromApi,
 } from "../services/progress-transport.js";
 
@@ -104,5 +105,30 @@ describe("student progress transport", () => {
     const result = await readProgressFromApi({ base: BASE, token: "token", fetchImpl: stub.fetchImpl });
     assert.equal(result.state, PROGRESS_STATE.READY);
     assert.equal(result.pathUnavailable, true);
+  });
+});
+
+
+describe("learning history transport", () => {
+  const counts = { all: 2, quizzes: 1, lessons: 0, assessments: 1, activities: 0 };
+  const data = { student_id: STUDENT_ID, page: 2, page_size: 8, category: "quizzes", records: [], counts };
+  const query = { base: BASE, token: "test", category: "quizzes", page: 2 };
+
+  it("passes the requested page and canonical filter with the learner session", async () => {
+    const stub = transport({ "/progress/me/history": { data } });
+    assert.deepEqual(await readHistoryFromApi({ ...query, fetchImpl: stub.fetchImpl }), data);
+    assert.deepEqual(stub.calls.map((call) => call.url), [
+      `${BASE}/progress/me/history?type=quizzes&page=2&page_size=8`,
+    ]);
+    assert.equal(stub.calls[0].options.headers.Authorization, "Bearer test");
+    assert.equal(stub.calls[0].options.cache, "no-store");
+  });
+
+  it("keeps unavailable and malformed history distinct from a successful empty result", async () => {
+    for (const fixture of [new Error("connection refused"), { data: {} },
+      { data: { ...data, category: "activities" } }, { data: { ...data, records: [null] } }]) {
+      const stub = transport({ "/progress/me/history": fixture });
+      assert.equal(await readHistoryFromApi({ ...query, fetchImpl: stub.fetchImpl }), null);
+    }
   });
 });

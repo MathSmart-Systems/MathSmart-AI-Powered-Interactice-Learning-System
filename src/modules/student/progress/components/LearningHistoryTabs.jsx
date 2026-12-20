@@ -1,211 +1,170 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import { BookOpen, FileCheck2, Sparkles } from "lucide-react";
+import { useRef, useState } from "react";
 
-import { FIELD_IDS, HISTORY_TABS, HISTORY_TAB_LIST, historyTabId } from "../utils/constants.js";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
-const TAB_ICONS = {
-  [HISTORY_TABS.ASSESSMENTS]: FileCheck2,
-  [HISTORY_TABS.MODULES]: BookOpen,
-  [HISTORY_TABS.ACTIVITIES]: Sparkles,
+import { loadHistoryPage } from "../services/history-action.js";
+import { FIELD_IDS, HISTORY_PAGE_SIZE, HISTORY_TAB_LIST, historyTabId } from "../utils/constants.js";
+import { formatDate } from "../utils/progress-model.js";
+
+const TYPE_LABELS = {
+  lesson: "Lesson", unit_quiz: "Quiz", activity: "Activity",
+  diagnostic: "Diagnostic", reassessment: "Reassessment",
 };
+const STATUS_LABELS = { submitted: "Submitted", scored: "Scored", completed: "Completed" };
+const badgeStyle = "rounded-md border-primary/30 bg-primary/5 py-1 text-primary";
 
-const EMPTY_MESSAGES = {
-  [HISTORY_TABS.ASSESSMENTS]:
-    "No assessments recorded yet. Complete your diagnostic to begin tracking.",
-  [HISTORY_TABS.MODULES]:
-    "No learning modules completed yet. Explore your learning path to begin.",
-  [HISTORY_TABS.ACTIVITIES]:
-    "No practice activities completed yet. Start interactive practice to log attempts.",
-};
-
-/**
- * The three history tabs as a real tab widget.
- *
- * They were three plain buttons: the chosen one was marked by a background
- * colour and nothing else, so a learner using a screen reader was told only
- * that three buttons existed, and a learner who cannot separate those two
- * backgrounds was told nothing at all. `aria-selected` now carries the state, a
- * roving tabindex makes the group one stop, and the arrow keys move within it,
- * following the status tabs already accepted in the teacher workspace.
- */
-function HistoryTabList({ value, onChange, counts }) {
-  const tabsRef = useRef([]);
-
-  function handleKeyDown(event) {
-    const keys = { ArrowRight: 1, ArrowLeft: -1, Home: "first", End: "last" };
-    const move = keys[event.key];
-    if (move === undefined) {
-      return;
-    }
-
+function HistoryTabList({ category, counts, select }) {
+  const buttons = useRef([]);
+  function moveFocus(event, index) {
+    const length = HISTORY_TAB_LIST.length;
+    const next = {
+      ArrowLeft: (index + length - 1) % length, ArrowRight: (index + 1) % length,
+      Home: 0, End: length - 1,
+    }[event.key];
+    if (next === undefined) return;
     event.preventDefault();
-    const current = HISTORY_TAB_LIST.findIndex((tab) => tab.value === value);
-    let next;
-    if (move === "first") {
-      next = 0;
-    } else if (move === "last") {
-      next = HISTORY_TAB_LIST.length - 1;
-    } else {
-      next = (current + move + HISTORY_TAB_LIST.length) % HISTORY_TAB_LIST.length;
-    }
+    buttons.current[next]?.focus();
+    select(HISTORY_TAB_LIST[next].value);
+  }
+  return (
+    <div role="tablist" aria-label="Learning history record type" className="flex flex-wrap gap-2">
+      {HISTORY_TAB_LIST.map(({ value, label }, index) => (
+        <Button key={value} type="button" role="tab" size="sm"
+          variant={category === value ? "default" : "outline"}
+          id={historyTabId(value)} aria-selected={category === value}
+          aria-controls={FIELD_IDS.HISTORY_PANEL} tabIndex={category === value ? 0 : -1}
+          ref={(node) => { buttons.current[index] = node; }}
+          onKeyDown={(event) => moveFocus(event, index)} onClick={() => select(value)}>
+          {label}{counts ? ` (${counts[value]})` : ""}
+        </Button>
+      ))}
+    </div>
+  );
+}
 
-    onChange(HISTORY_TAB_LIST[next].value);
-    tabsRef.current[next]?.focus();
+function RecordList({ records }) {
+  return (
+    <table className="w-full border-collapse text-left text-sm">
+      <caption className="sr-only">Learning records, newest first</caption>
+      <thead className="sr-only bg-muted/55 text-xs text-muted-foreground sm:not-sr-only">
+        <tr>
+          {["Learning record", "Type", "Date", "Score", "Status"].map((heading) => (
+            <th key={heading} scope="col" className="px-2.5 py-3 font-semibold">{heading}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="block sm:table-row-group">
+        {records.map((record) => {
+          const type = TYPE_LABELS[record.kind] ?? "Assessment";
+          const status = record.kind === "activity" && record.status === "scored"
+            ? "Completed" : STATUS_LABELS[record.status];
+          return (
+            <tr key={`${record.category}-${record.id}`}
+              className="grid grid-cols-2 gap-1.5 border-b border-border py-3 sm:table-row">
+              <th scope="row" className="col-span-2 break-words text-left font-semibold sm:max-w-80 sm:px-2.5 sm:py-3">
+                {record.title || `${type} (title unavailable)`}
+              </th>
+              <td className="text-muted-foreground sm:px-2.5 sm:py-3 sm:text-foreground">{type}</td>
+              <td className="sm:px-2.5 sm:py-3">
+                <time dateTime={record.date}>{formatDate(record.date)}</time>
+              </td>
+              <td className="sm:px-2.5 sm:py-3">
+                <span className="sm:hidden">Score </span>
+                {record.score === null ? <><span aria-hidden="true">—</span><span className="sr-only">No score</span></> : `${record.score}%`}
+              </td>
+              <td className="sm:px-2.5 sm:py-3">
+                <Badge variant="outline" className={badgeStyle}>{status}</Badge>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+function PageControls({ page, total, onPage }) {
+  const pages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
+  const startPage = Math.max(1, Math.min(page - 1, pages - 2));
+  const visible = Array.from({ length: Math.min(pages, 3) }, (_, i) => startPage + i);
+  const first = (page - 1) * HISTORY_PAGE_SIZE + 1;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p role="status" className="text-xs text-muted-foreground">
+        Showing {first}–{Math.min(page * HISTORY_PAGE_SIZE, total)} of {total} {total === 1 ? "record" : "records"}
+      </p>
+      <nav aria-label="Learning history pages" className="flex flex-wrap items-center gap-1.5">
+        <Button type="button" size="sm" variant="outline" disabled={page === 1} onClick={() => onPage(page - 1)}>Previous</Button>
+        {visible.map((number) => (
+          <Button key={number} type="button" size="sm" variant={number === page ? "default" : "outline"}
+            aria-label={`Page ${number}`} aria-current={number === page ? "page" : undefined}
+            onClick={() => onPage(number)}>{number}</Button>
+        ))}
+        <Button type="button" size="sm" variant="outline" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next →</Button>
+      </nav>
+    </div>
+  );
+}
+
+export function LearningHistoryTabs({ initialPage, studentId }) {
+  const initial = initialPage?.student_id === studentId ? initialPage : null;
+  const [result, setResult] = useState(initial);
+  const [counts, setCounts] = useState(initial?.counts);
+  const [category, setCategory] = useState("all");
+  const [page, setPage] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const requestId = useRef(0);
+
+  async function load(nextCategory, nextPage) {
+    const id = ++requestId.current;
+    setCategory(nextCategory);
+    setPage(nextPage);
+    setBusy(true);
+    let answer = null;
+    try {
+      answer = await loadHistoryPage(nextCategory, nextPage);
+    } catch {
+      // A disconnected browser can fail before the server action is reached.
+    }
+    if (id !== requestId.current) return;
+    const next = answer?.student_id === studentId ? answer : null;
+    setResult(next);
+    if (next) setCounts(next.counts);
+    setBusy(false);
   }
 
   return (
-    <div
-      role="tablist"
-      aria-label="Learning history record type"
-      className="flex items-center p-1 bg-muted rounded-xl border border-border"
-      onKeyDown={handleKeyDown}
-    >
-      {HISTORY_TAB_LIST.map((tab, index) => {
-        const isSelected = tab.value === value;
-        // The count is printed even when it is zero. Hiding it made an empty
-        // tab look uncounted rather than empty, which is a different claim.
-        const total = counts[tab.value] ?? 0;
-
-        return (
-          <button
-            key={tab.value}
-            ref={(node) => {
-              tabsRef.current[index] = node;
-            }}
-            id={historyTabId(tab.value)}
-            type="button"
-            role="tab"
-            aria-selected={isSelected}
-            aria-controls={FIELD_IDS.HISTORY_PANEL}
-            tabIndex={isSelected ? 0 : -1}
-            onClick={() => onChange(tab.value)}
-            className={`px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
-              isSelected
-                ? "bg-card text-foreground font-bold shadow-xs ring-1 ring-primary/40"
-                : "text-muted-foreground font-medium hover:text-foreground"
-            }`}
-          >
-            <span className="flex items-center gap-1.5">
-              {tab.label}
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
-                  isSelected
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-secondary text-secondary-foreground"
-                }`}
-              >
-                {total}
-              </span>
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function HistoryRow({ item, tab }) {
-  const Icon = TAB_ICONS[tab];
-
-  return (
-    <div className="p-4 rounded-xl border border-border bg-muted/50 flex items-start sm:items-center justify-between gap-3 transition-colors hover:border-border/80">
-      <div className="flex items-start sm:items-center gap-3 min-w-0">
-        <div className="w-8 h-8 rounded-lg bg-primary/12 text-primary flex items-center justify-center shrink-0">
-          <Icon className="w-4 h-4" aria-hidden="true" />
-        </div>
-        <div className="min-w-0">
-          <h3 className="text-xs font-bold text-foreground">{item.title}</h3>
-          <p className="text-[11px] text-muted-foreground">
-            {tab === HISTORY_TABS.MODULES ? (
-              item.label || "Targeted module"
-            ) : (
-              <>
-                {tab === HISTORY_TABS.ACTIVITIES ? `${item.label} • ` : ""}
-                Score:{" "}
-                <span className="font-semibold text-foreground">
-                  {item.scoreFormatted}
-                </span>
-              </>
-            )}
-          </p>
-        </div>
-      </div>
-      <span className="text-[11px] text-muted-foreground font-medium shrink-0">
-        {item.dateFormatted}
-      </span>
-    </div>
-  );
-}
-
-export function LearningHistoryTabs({ history }) {
-  const [activeTab, setActiveTab] = useState(HISTORY_TABS.ASSESSMENTS);
-
-  const lists = {
-    [HISTORY_TABS.ASSESSMENTS]: history?.assessments || [],
-    [HISTORY_TABS.MODULES]: history?.modules || [],
-    [HISTORY_TABS.ACTIVITIES]: history?.activities || [],
-  };
-
-  const counts = {
-    [HISTORY_TABS.ASSESSMENTS]: lists[HISTORY_TABS.ASSESSMENTS].length,
-    [HISTORY_TABS.MODULES]: lists[HISTORY_TABS.MODULES].length,
-    [HISTORY_TABS.ACTIVITIES]: lists[HISTORY_TABS.ACTIVITIES].length,
-  };
-
-  const items = lists[activeTab];
-
-  return (
-    <section
-      aria-labelledby="progress-history-heading"
-      className="bg-card rounded-2xl border border-border shadow-xs p-6 space-y-6"
-    >
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-border pb-4">
+    <section aria-labelledby="progress-history-heading" className="min-w-0 space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2
-            id="progress-history-heading"
-            className="text-lg font-bold text-foreground font-display"
-          >
-            Recent Learning History
-          </h2>
-          {/*
-            The counts beside each tab used to read as a lifetime total. They
-            are not: the API returns only the most recent slice of activity, and
-            the assessment rows are whatever attempt history each competency
-            still carries. Saying so is cheaper than a learner concluding that
-            work they remember doing was never recorded.
-          */}
-          <p className="text-xs text-muted-foreground mt-0.5 max-w-prose leading-relaxed">
-            Your most recent records, newest first. This is a recent slice of
-            your work, not everything you have ever done.
-          </p>
+          <h2 id="progress-history-heading" className="font-display text-xl font-bold">Learning History</h2>
+          <p className="mt-1 text-sm text-muted-foreground">All your completed lessons, practice activities, quizzes and assessments.</p>
         </div>
-
-        <HistoryTabList value={activeTab} onChange={setActiveTab} counts={counts} />
-      </div>
-
-      {/*
-        One panel, kept at a steady minimum height. Switching between a full tab
-        and an empty one otherwise changed the height of the card under the
-        reader's cursor and moved the rest of the page with it.
-      */}
-      <div
-        id={FIELD_IDS.HISTORY_PANEL}
-        role="tabpanel"
-        aria-labelledby={historyTabId(activeTab)}
-        tabIndex={-1}
-        className="min-h-40 space-y-3"
-      >
-        {items.length === 0 ? (
-          <div className="p-8 text-center text-xs text-muted-foreground bg-muted/40 rounded-xl">
-            {EMPTY_MESSAGES[activeTab]}
-          </div>
-        ) : (
-          items.map((item, idx) => (
-            <HistoryRow key={item.id || idx} item={item} tab={activeTab} />
-          ))
-        )}
+        {counts && <Badge variant="outline" className={badgeStyle}>{counts.all} {counts.all === 1 ? "record" : "records"}</Badge>}
+      </header>
+      <HistoryTabList category={category} counts={counts} select={(value) => { if (value !== category) load(value, 1); }} />
+      <div id={FIELD_IDS.HISTORY_PANEL} role="tabpanel" aria-labelledby={historyTabId(category)}
+        aria-busy={busy} tabIndex={0} className="min-w-0 space-y-3">
+        {busy ? <p role="status" className="py-6 text-sm text-muted-foreground">Loading learning history…</p> :
+          !result ? (
+            <div className="space-y-2 py-4">
+              <p role="alert" className="text-sm">Your learning history could not be loaded.</p>
+              <Button type="button" size="sm" variant="outline" onClick={() => load(category, page)}>Try again</Button>
+            </div>
+          ) : result.records.length ? (
+            <>
+              <RecordList records={result.records} />
+              <PageControls page={page} total={result.counts[category]} onPage={(number) => load(category, number)} />
+            </>
+          ) : (
+            <div className="py-4 text-sm text-muted-foreground">
+              <p role="status">{page > 1 ? "This page has no records." : category === "all" ? "Your completed work will appear here." : `No completed ${category} yet.`}</p>
+              {page > 1 && <Button type="button" variant="outline" size="sm" onClick={() => load(category, 1)}>Back to page 1</Button>}
+            </div>
+          )}
       </div>
     </section>
   );

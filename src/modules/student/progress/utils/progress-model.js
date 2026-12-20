@@ -160,18 +160,6 @@ export function formatDate(dateInput) {
 }
 
 /**
- * Sorting value for a history row, newest first.
- *
- * Rows the backend could not date are not pretended to be recent: they sort to
- * the end instead of drifting to the top of a list a learner reads as a diary.
- */
-function sortableTime(dateInput) {
-  if (!dateInput) return Number.NEGATIVE_INFINITY;
-  const parsed = new Date(dateInput).getTime();
-  return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
-}
-
-/**
  * Describes how much evidence stands behind a band, in the learner's words.
  *
  * The band itself is the database's verdict and is never recalculated here.
@@ -417,111 +405,6 @@ export function buildProgressModel({ progress = {}, learner = {}, pathItems = []
     };
   }
 
-  // Learning History segregation
-  const rawActivities = Array.isArray(progress.recent_activity) ? progress.recent_activity : [];
-
-  const assessmentsHistory = [];
-  const modulesHistory = [];
-  const activitiesHistory = [];
-
-  /*
-   * The recent-activity list and every competency trajectory are projections of
-   * the same stored attempts, so the same attempt arrives twice. It used to be
-   * appended twice as well, which showed a learner one sitting as two and
-   * inflated the count on the Assessments tab.
-   *
-   * The recent-activity copy is kept because it carries the resource and its
-   * real title, and each trajectory point is matched against it by attempt
-   * identity — label, timestamp and score. The tally is a count rather than a
-   * set so that two genuinely separate competencies scored identically on the
-   * same timestamp still contribute two rows: one trajectory point may cancel
-   * one recent-activity row, not every row that looks like it.
-   */
-  const claimedAttempts = new Map();
-  const attemptKey = (label, date, score) =>
-    `${String(label).trim().toLowerCase()}|${date ?? ""}|${score ?? ""}`;
-
-  function isAssessmentLabel(label) {
-    const lower = typeof label === "string" ? label.toLowerCase() : "";
-    return lower.includes("assessment") || lower.includes("diagnostic");
-  }
-
-  rawActivities.forEach((act, idx) => {
-    if (!isRecord(act)) return;
-    const actScore = toNumber(act.score);
-    const item = {
-      // Two attempts at the same activity share a resource id, so the position
-      // is part of the key. Without it React collapsed repeat attempts.
-      id: `${text(act.resource_id, "activity")}-${idx}`,
-      title: text(act.title, text(act.label, "Interactive Activity")),
-      label: text(act.label, "Practice"),
-      score: actScore,
-      scoreFormatted: formatScore(actScore),
-      date: act.date ?? null,
-      dateFormatted: formatDate(act.date),
-      sortTime: sortableTime(act.date),
-    };
-
-    const lower = typeof act.label === "string" ? act.label.toLowerCase() : "";
-    if (isAssessmentLabel(act.label)) {
-      const key = attemptKey(item.label, act.date, actScore);
-      claimedAttempts.set(key, (claimedAttempts.get(key) ?? 0) + 1);
-      assessmentsHistory.push(item);
-    } else if (lower.includes("module")) {
-      modulesHistory.push(item);
-    } else {
-      activitiesHistory.push(item);
-    }
-  });
-
-  competencyRows.forEach((comp) => {
-    comp.trajectory.forEach((t) => {
-      if (!isAssessmentLabel(t.label)) return;
-
-      const key = attemptKey(t.label, t.date, t.score);
-      const claimed = claimedAttempts.get(key) ?? 0;
-      if (claimed > 0) {
-        claimedAttempts.set(key, claimed - 1);
-        return;
-      }
-
-      assessmentsHistory.push({
-        id: `${comp.id}-${t.label}-${t.dateFormatted}`,
-        title: `${comp.name}: ${t.label}`,
-        score: t.score,
-        scoreFormatted: t.scoreFormatted,
-        date: t.date,
-        dateFormatted: t.dateFormatted,
-        sortTime: sortableTime(t.date),
-        type: "assessment",
-      });
-    });
-  });
-
-  // Path items as completed/in-progress module history if recent activities lack modules
-  if (modulesHistory.length === 0) {
-    validPathItems.forEach((p) => {
-      if (p.status === "completed" || p.status === "in_progress") {
-        modulesHistory.push({
-          id: text(p.id, text(p.module?.id, "learning-module")),
-          title: text(p.module?.title, "Learning Module"),
-          label: p.status === "completed" ? "Module Completed" : "Module In Progress",
-          score: null,
-          scoreFormatted: p.status === "completed" ? "Completed" : "In Progress",
-          // A path row carries no timestamp. It used to print "Current Path"
-          // in the column every other row uses for a date, which read as one.
-          date: null,
-          dateFormatted: "No date recorded",
-          sortTime: Number.NEGATIVE_INFINITY,
-        });
-      }
-    });
-  }
-
-  // Newest first, with undated rows last, so each tab reads as one diary
-  // rather than as two lists stitched together in the order they were built.
-  const newestFirst = (list) => list.sort((a, b) => b.sortTime - a.sortTime);
-
   return {
     studentId: progress.student_id || learner?.student_id,
     learnerName: text(learner.full_name, "Learner"),
@@ -545,11 +428,7 @@ export function buildProgressModel({ progress = {}, learner = {}, pathItems = []
     masteryPercent,
     competencies: competencyRows,
     recommendedAction: nextAction,
-    history: {
-      assessments: newestFirst(assessmentsHistory),
-      modules: newestFirst(modulesHistory),
-      activities: newestFirst(activitiesHistory),
-    },
-    hasData: rawDiagnostic !== null || competencyRows.length > 0 || rawActivities.length > 0,
+    hasData: rawDiagnostic !== null || competencyRows.length > 0 ||
+      (Array.isArray(progress.recent_activity) && progress.recent_activity.length > 0),
   };
 }

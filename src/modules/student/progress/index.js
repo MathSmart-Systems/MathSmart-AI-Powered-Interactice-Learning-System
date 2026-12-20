@@ -7,4 +7,4 @@ export { StudentProgressView } from "./components/StudentProgressView.jsx";
 export { ProgressSkeleton } from "./components/ProgressStates.jsx";
 export { readProgress, PROGRESS_STATE } from "./services/progress-data.js";
 export { attemptSummary, buildProgressModel, formatScore, formatGrowth, masteryStatus } from "./utils/progress-model.js";
-export { FIELD_IDS, STUDENT_ROUTE, HISTORY_TABS, HISTORY_TAB_LIST } from "./utils/constants.js";
+export { FIELD_IDS, STUDENT_ROUTE, HISTORY_TAB_LIST } from "./utils/constants.js";

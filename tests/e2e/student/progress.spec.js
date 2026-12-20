@@ -40,6 +40,30 @@ describe("student progress", () => {
     await expect(page.getByRole("heading", { name: "UI in progress" })).toHaveCount(0);
   });
 
+  test("filters learning history and preserves accessible tab navigation", async ({ page }) => {
+    test.skip(!apiUp, "MathSmart API is not running.");
+    await openProgress(page);
+
+    const history = page.getByRole("region", { name: "Learning History" });
+    const tabs = history.getByRole("tab");
+    const panel = history.getByRole("tabpanel");
+    await expect(tabs).toHaveCount(5);
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+    await expect(tabs.first()).toHaveText(/^All \(\d+\)$/);
+    await tabs.first().focus();
+    await tabs.first().press("ArrowRight");
+    await expect(tabs.nth(1)).toBeFocused();
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(panel).toHaveAttribute("aria-busy", "false");
+    await expect(panel.getByRole("alert")).toHaveCount(0);
+    await expect(panel.getByRole("cell", { name: "Diagnostic", exact: true })).toHaveCount(0);
+
+    await tabs.nth(1).press("Home");
+    await expect(tabs.first()).toBeFocused();
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+    await expect(panel).toHaveAttribute("aria-busy", "false");
+  });
+
   test("shows a recoverable state when authenticated transport is unavailable", async ({ page }) => {
     test.skip(apiUp, "MathSmart API is running, so network-failure state does not apply.");
     await openProgress(page);

@@ -8,7 +8,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
-import { PROGRESS_STATE, readProgressFromApi } from "./progress-transport.js";
+import { PROGRESS_STATE, readHistoryFromApi, readProgressFromApi } from "./progress-transport.js";
 import { apiBaseUrlFrom, trimmedBaseUrl } from "../../../../lib/api/base-url.js";
 
 export { PROGRESS_STATE };
@@ -40,4 +40,9 @@ export async function readProgress() {
 
   const token = await accessToken();
   return readProgressFromApi({ base, token });
+}
+
+
+export async function readHistory(category, page) {
+  return readHistoryFromApi({ base: apiBaseUrl(), token: await accessToken(), category, page });
 }
