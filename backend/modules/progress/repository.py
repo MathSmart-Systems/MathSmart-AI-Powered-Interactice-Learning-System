@@ -210,7 +210,7 @@ async def path_module_totals(connection: ActorConnection, student_id: UUID) -> t
 # Each branch starts with evidence owned by this learner. Content RLS can hide
 # an archived resource's current title, so a missing title must not hide the
 # learner's attempt. Assessment snapshots preserve the title and type at start.
-_HISTORY_SQL = """
+_HISTORY_EVIDENCE_SQL = """
 with evidence as (
   select attempt.attempt_id as id, attempt.assessment_id as resource_id,
     cast(coalesce(attempt.assessment_type_snapshot, assessment.assessment_type) as text) as kind,
@@ -237,7 +237,11 @@ with evidence as (
     when 'lesson' then 'lessons' when 'activity' then 'activities'
     else 'assessments' end as category
   from evidence
-), totals as (
+)
+"""
+
+_HISTORY_PAGE_SQL = """
+, totals as (
   select count(*) as total,
     count(*) filter (where category = 'lessons') as lessons,
     count(*) filter (where category = 'quizzes') as quizzes,
@@ -252,6 +256,21 @@ with evidence as (
 select totals.*, selected.* from totals left join selected on true
 order by date desc, category, id
 """
+
+_RECENT_HISTORY_PAGE_SQL = """
+select resource_id, kind, title, date, score from records
+where status in ('scored', 'completed')
+order by date desc, category, id
+limit $2
+"""
+
+_HISTORY_SQL = _HISTORY_EVIDENCE_SQL + _HISTORY_PAGE_SQL
+_RECENT_HISTORY_SQL = _HISTORY_EVIDENCE_SQL + _RECENT_HISTORY_PAGE_SQL
+
+
+async def recent_history(connection: ActorConnection, student_id: UUID, limit: int) -> list[Any]:
+    """Recent completed records use attempt-level scores, never topic-level projections."""
+    return await connection.fetch(_RECENT_HISTORY_SQL, student_id, limit)
 
 
 async def learning_history(

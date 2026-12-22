@@ -97,6 +97,7 @@ async def _progress_for(connection: Any, student_id: UUID) -> dict[str, Any]:
     competency_rows = await repository.competencies(connection, student_id)
     path_rows = await repository.path(connection, student_id)
     trajectory_rows = await repository.trajectory(connection, student_id)
+    recent_rows = await repository.recent_history(connection, student_id, RECENT_ACTIVITY_LIMIT)
     total_competencies = await repository.published_competency_total(connection, student_id)
     total_modules, modules_completed = await repository.path_module_totals(connection, student_id)
 
@@ -141,13 +142,19 @@ async def _progress_for(connection: Any, student_id: UUID) -> dict[str, Any]:
         ],
         recent_activity=[
             RecentActivity(
-                date=row["occurred_at"],
-                label=row["label"],
+                date=row["date"],
+                label={
+                    "diagnostic": "Diagnostic",
+                    "reassessment": "Reassessment",
+                    "unit_quiz": "Unit Quiz",
+                    "lesson": "Module Completed",
+                    "activity": "Activity Attempt",
+                }.get(row["kind"], "Assessment"),
                 score=_number(row["score"]),
-                resource_id=row["activity_id"],
+                resource_id=row["resource_id"],
                 title=row["title"],
             )
-            for row in list(trajectory_rows)[-RECENT_ACTIVITY_LIMIT:][::-1]
+            for row in recent_rows
         ],
     )
     return {"data": progress.model_dump(mode="json")}
@@ -238,17 +245,22 @@ async def read_own_history(
     student_id = await _own_student_id(connection, actor)
     rows = await repository.learning_history(connection, student_id, category, page, page_size)
     totals = rows[0]
-    return {"data": LearningHistoryPage(
-        student_id=student_id,
-        category=category,
-        counts={
-            "all": totals["total"], "lessons": totals["lessons"], "quizzes": totals["quizzes"],
-            "activities": totals["activities"], "assessments": totals["assessments"],
-        },
-        page=page,
-        page_size=page_size,
-        records=[LearningRecord(**row) for row in rows if row["id"] is not None],
-    )}
+    return {
+        "data": LearningHistoryPage(
+            student_id=student_id,
+            category=category,
+            counts={
+                "all": totals["total"],
+                "lessons": totals["lessons"],
+                "quizzes": totals["quizzes"],
+                "activities": totals["activities"],
+                "assessments": totals["assessments"],
+            },
+            page=page,
+            page_size=page_size,
+            records=[LearningRecord(**row) for row in rows if row["id"] is not None],
+        )
+    }
 
 
 @router.get("/progress/{student_id}")

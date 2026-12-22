@@ -35,7 +35,8 @@ COMPETENCIES = "from app.competency_progress"
 # a column only its own statement selects. A fragment shared by two statements
 # would hand one of them the other's rows.
 PATH = "learning_path_items.path_item_id"
-TRAJECTORY = "from app.activity_attempts"
+TRAJECTORY = "from app.competency_results"
+RECENT = "where status in ('scored', 'completed')"
 COMPETENCY_TOTAL = "count(*) as total_competencies"
 PATH_MODULE_TOTALS = "count(*) as total_path_modules"
 
@@ -97,6 +98,15 @@ def progress_connection(**overrides):
         COMPETENCIES: [COMPETENCY_ROW],
         PATH: [PATH_ROW],
         TRAJECTORY: [TRAJECTORY_ROW],
+        RECENT: [
+            {
+                "kind": "diagnostic",
+                "date": None,
+                "score": 48,
+                "resource_id": MODULE,
+                "title": "Grade 6 diagnostic",
+            },
+        ],
         COMPETENCY_TOTAL: 18,
         PATH_MODULE_TOTALS: PATH_TOTALS_ROW,
         OWN_SUPPORT: 2,
@@ -120,6 +130,15 @@ def test_a_learner_reads_their_own_progress():
     # The learner's own count, from the function that can see past the table
     # policy — not the summary view's figure, which is 0 for every learner.
     assert data["active_intervention_count"] == 2
+    assert data["recent_activity"] == [
+        {
+            "date": None,
+            "label": "Diagnostic",
+            "score": 48,
+            "resource_id": str(MODULE),
+            "title": "Grade 6 diagnostic",
+        }
+    ]
 
 
 def test_a_learners_support_count_comes_from_their_own_function():
