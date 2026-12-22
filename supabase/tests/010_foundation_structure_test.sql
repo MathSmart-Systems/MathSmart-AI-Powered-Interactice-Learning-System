@@ -247,6 +247,9 @@ select ok(has_table_privilege('service_role', 'app.student_profiles'::regclass, 
 --   refresh_path_after_activity_attempt, they have to carry the definer's
 --   refresh_path_after_insert            rights themselves.
 --
+--   award_achievements and backfill_achievements are trigger-only writers.
+--   own_achievement_progress reconciles the authenticated learner only.
+--
 -- A new name appearing here is a review item, not a formatting change.
 select is(
   (select string_agg(pg_proc.proname, ',' order by pg_proc.proname)
@@ -255,7 +258,7 @@ select is(
    where pg_namespace.nspname = 'app'
      and pg_proc.prosecdef),
   'activity_hint,ai_advisory_enabled,archive_intervention,attach_intervention_advice,'
-  || 'authorize_reassessment,cancel_own_email_change,'
+  || 'authorize_reassessment,award_achievements,backfill_achievements,cancel_own_email_change,'
   || 'check_activity_answer,claim_assessment_submission_idempotency,'
   || 'clear_intervention_advice,complete_assessment_submission_idempotency,'
   || 'complete_module,'
@@ -263,7 +266,7 @@ select is(
   || 'groq_advisory_enabled,is_active_account,may_start_reassessment,module_activity_passed,'
   || 'module_has_required_activity,module_is_locked_for,module_is_satisfied,'
   || 'module_section_ids,'
-  || 'open_intervention,own_open_intervention_count,purge_learner_audit_trail,'
+  || 'open_intervention,own_achievement_progress,own_open_intervention_count,purge_learner_audit_trail,'
   || 'record_audit_event,'
   || 'refresh_learning_path,refresh_path_after_activity_attempt,'
   || 'refresh_path_after_insert,refresh_path_after_module_progress,'

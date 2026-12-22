@@ -25,6 +25,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import Settings, get_settings
 from middleware.errors import ErrorSafetyNetMiddleware, install_error_handlers
 from middleware.request_context import RequestIdMiddleware
+from modules.achievements.router import router as achievements_router
 from modules.activities.router import router as activities_router
 from modules.ai.router import router as ai_router
 from modules.assessments.router import router as assessments_router
@@ -138,6 +139,7 @@ def create_app(
     application.include_router(assessments_router, prefix=API_PREFIX)
     application.include_router(activities_router, prefix=API_PREFIX)
     application.include_router(progress_router, prefix=API_PREFIX)
+    application.include_router(achievements_router, prefix=API_PREFIX)
     application.include_router(interventions_router, prefix=API_PREFIX)
     application.include_router(teacher_admin_reporting_router, prefix=API_PREFIX)
     application.include_router(teacher_admin_reports_router, prefix=API_PREFIX)
