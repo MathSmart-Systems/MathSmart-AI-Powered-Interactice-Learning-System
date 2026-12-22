@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -61,11 +62,20 @@ function RecordList({ records }) {
           const type = TYPE_LABELS[record.kind] ?? "Assessment";
           const status = record.kind === "activity" && record.status === "scored"
             ? "Completed" : STATUS_LABELS[record.status];
+          const title = record.title || `${type} (title unavailable)`;
+          const reportHref = record.status === "scored" &&
+            (record.category === "assessments" || record.category === "quizzes")
+            ? `/student/assessments/${encodeURIComponent(record.resource_id)}?attempt=${encodeURIComponent(record.id)}`
+            : null;
           return (
             <tr key={`${record.category}-${record.id}`}
               className="grid grid-cols-2 gap-1.5 border-b border-border py-3 sm:table-row">
               <th scope="row" className="col-span-2 break-words text-left font-semibold sm:max-w-80 sm:px-2.5 sm:py-3">
-                {record.title || `${type} (title unavailable)`}
+                {reportHref ? (
+                  <Link href={reportHref} className="text-primary underline-offset-4 hover:underline focus-visible:underline">
+                    {title}
+                  </Link>
+                ) : title}
               </th>
               <td className="text-muted-foreground sm:px-2.5 sm:py-3 sm:text-foreground">{type}</td>
               <td className="sm:px-2.5 sm:py-3">
