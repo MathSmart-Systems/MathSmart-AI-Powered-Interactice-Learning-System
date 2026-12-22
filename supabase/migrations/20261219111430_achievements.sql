@@ -9,11 +9,9 @@ create table app.achievements (
   icon_type text not null,
   icon_key text,
   icon_path text unique,
-  -- Storage uniquely indexes (bucket_id, name). A foreign key keeps concurrent
-  -- draft cleanup from removing an image after publication validated it.
-  icon_bucket_id text generated always as ('achievement-icons'::text) stored,
-  foreign key (icon_bucket_id, icon_path) references storage.objects (bucket_id, name)
-    on delete restrict,
+  -- Reference Storage's primary key so concurrent draft cleanup cannot remove
+  -- an image after publication has validated it.
+  icon_object_id uuid unique references storage.objects (id) on delete restrict,
   status app.publication_status not null default 'published' check (status = 'published'),
   created_by uuid default auth.uid() references app.user_profiles (user_id) on delete set null,
   created_at timestamptz not null default now(),
@@ -23,9 +21,9 @@ create table app.achievements (
     or (metric = 'growth_points' and target between 1 and 100)
   ),
   constraint achievements_icon check (
-    (icon_type = 'builtin' and icon_path is null and icon_key is not null
+    (icon_type = 'builtin' and icon_path is null and icon_object_id is null and icon_key is not null
       and icon_key in ('flag', 'book', 'award', 'growth', 'trophy', 'target', 'star', 'medal'))
-    or (icon_type = 'image' and icon_key is null and icon_path is not null
+    or (icon_type = 'image' and icon_key is null and icon_path is not null and icon_object_id is not null
       and icon_path ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(png|jpe?g)$')
   )
 );
@@ -42,7 +40,10 @@ create index student_achievements_achievement_idx on app.student_achievements (a
 alter table app.achievements enable row level security;
 alter table app.student_achievements enable row level security;
 revoke all on app.achievements, app.student_achievements from public, anon, authenticated;
-grant select on app.achievements, app.student_achievements to authenticated, service_role;
+grant select (achievement_id, name, description, metric, target, icon_type, icon_key,
+              icon_path, status, created_by, created_at)
+  on app.achievements to authenticated, service_role;
+grant select on app.student_achievements to authenticated, service_role;
 grant insert (achievement_id, name, description, metric, target, icon_type, icon_key, icon_path)
   on app.achievements to authenticated;
 
@@ -167,32 +168,45 @@ create constraint trigger award_activity after insert or update of passed on app
 create constraint trigger award_path after insert or update of status on app.learning_path_items
   deferrable initially deferred for each row when (new.status = 'completed') execute function app.award_achievements();
 
--- A publication validates the uploaded object and awards all eligible learners
--- in the same transaction. A retry which inserted no rules does no work.
-create function app.backfill_achievements()
+-- Bind image rules to the verified object before the foreign key is checked.
+create function app.bind_achievement_icon()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  badge record;
 begin
-  if not exists (select 1 from published) then
-    return null;
-  end if;
-  for badge in select * from published where icon_type = 'image' loop
-    perform 1 from storage.objects o
-    where o.bucket_id = 'achievement-icons' and o.name = badge.icon_path
+  if new.icon_type = 'image' then
+    select o.id into new.icon_object_id from storage.objects o
+    where o.bucket_id = 'achievement-icons' and o.name = new.icon_path
       and o.owner_id = auth.uid()::text
-      and o.metadata ->> 'mimetype' = case when badge.icon_path like '%.png'
+      and o.metadata ->> 'mimetype' = case when new.icon_path like '%.png'
         then 'image/png' else 'image/jpeg' end
       and (o.metadata ->> 'size')::bigint between 1 and 2097152
     for key share;
     if not found then
       raise exception 'Upload a valid JPG or PNG achievement icon first.' using errcode = '23514';
     end if;
-  end loop;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function app.bind_achievement_icon() from public, anon, authenticated, service_role;
+create trigger bind_achievement_icon before insert on app.achievements
+  for each row execute function app.bind_achievement_icon();
+
+-- A publication awards all eligible learners in the same transaction.
+-- A retry which inserted no rules does no work.
+create function app.backfill_achievements()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (select 1 from published) then
+    return null;
+  end if;
   perform app.record_achievements(p.student_id) from app.student_profiles p order by p.student_id;
   return null;
 end;

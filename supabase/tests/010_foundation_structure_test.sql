@@ -248,6 +248,7 @@ select ok(has_table_privilege('service_role', 'app.student_profiles'::regclass, 
 --   refresh_path_after_insert            rights themselves.
 --
 --   award_achievements and backfill_achievements are trigger-only writers.
+--   bind_achievement_icon validates Storage ownership and binds its object ID.
 --   own_achievement_progress reconciles the authenticated learner only.
 --
 -- A new name appearing here is a review item, not a formatting change.
@@ -258,7 +259,8 @@ select is(
    where pg_namespace.nspname = 'app'
      and pg_proc.prosecdef),
   'activity_hint,ai_advisory_enabled,archive_intervention,attach_intervention_advice,'
-  || 'authorize_reassessment,award_achievements,backfill_achievements,cancel_own_email_change,'
+  || 'authorize_reassessment,award_achievements,backfill_achievements,bind_achievement_icon,'
+  || 'cancel_own_email_change,'
   || 'check_activity_answer,claim_assessment_submission_idempotency,'
   || 'clear_intervention_advice,complete_assessment_submission_idempotency,'
   || 'complete_module,'

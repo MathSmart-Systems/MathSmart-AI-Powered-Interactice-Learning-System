@@ -66,10 +66,19 @@ values ('aa000000-0000-4000-8000-000000000001','Two lessons','Complete 2 lessons
 on conflict (achievement_id) do nothing;
 select throws_ok($$insert into app.achievements (name,description,metric,target,icon_type,icon_path)
 values ('Missing','Missing image.','lessons_completed',2,'image','aa000000-0000-4000-8000-000000000002.png')$$,
-  null, null, 'A missing image cannot be published');
+  '23514', null, 'A missing image cannot be published');
+select ok(not has_column_privilege('authenticated','app.achievements','icon_object_id','insert')
+          and not has_column_privilege('authenticated','app.achievements','icon_object_id','select'),
+          'Only the binding trigger can write or access the internal object ID');
 select throws_ok('select * from app.own_achievement_progress()', '42501', null,
                  'A teacher cannot request learner awards');
 reset role;
+select is((select icon_object_id from app.achievements where achievement_id='aa000000-0000-4000-8000-000000000001'),
+          (select id from storage.objects where bucket_id='achievement-icons' and name='aa000000-0000-4000-8000-000000000001.png'),
+          'Publication binds the stable Storage object primary key');
+select throws_ok($$delete from storage.objects where bucket_id='achievement-icons'
+  and name='aa000000-0000-4000-8000-000000000001.png'$$,
+  '23503', null, 'A published Storage object is protected against deletion');
 select is((select count(*) from app.student_achievements where student_id='ab000000-0000-4000-8000-000000000002'
            and achievement_id='aa000000-0000-4000-8000-000000000001'), 1::bigint,
           'Publishing backfills existing evidence immediately');
