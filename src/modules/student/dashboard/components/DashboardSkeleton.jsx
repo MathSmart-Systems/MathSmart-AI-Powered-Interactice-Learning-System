@@ -1,3 +1,5 @@
+import { AchievementsSkeleton } from "./StudentAchievements";
+
 function Block({ className }) {
   return (
     <div
@@ -59,6 +61,8 @@ export function DashboardSkeleton() {
           </div>
         ))}
       </div>
+
+      <AchievementsSkeleton />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="flex flex-col gap-5 lg:col-span-2">

@@ -9,6 +9,7 @@ import {
   Settings,
   Shapes,
   TriangleAlert,
+  Trophy,
   Users,
 } from "lucide-react";
 
@@ -46,6 +47,7 @@ export const TEACHER_ADMIN_NAV = Object.freeze([
   Object.freeze({
     heading: "Class administration",
     items: Object.freeze([
+      { href: "/teacher/achievements", label: "Achievements", icon: Trophy },
       // The route keeps its original path so existing links still resolve; only
       // the language a teacher reads has changed.
       { href: "/teacher/grades-sections", label: "Class Sections", icon: School },

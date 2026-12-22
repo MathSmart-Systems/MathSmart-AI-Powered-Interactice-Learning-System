@@ -11,6 +11,7 @@ import { ReadyForYou } from "./ReadyForYou";
 import { RecentActivityList } from "./RecentActivityList";
 import { EmptyNote, Section } from "./Section";
 import { StatStrip } from "./StatStrip";
+import { StudentAchievements } from "./StudentAchievements";
 import { SupportNotice } from "./SupportNotice";
 
 /**
@@ -41,6 +42,8 @@ export function DashboardView({ model, pathUnavailable = false }) {
         modules={model.modules}
         diagnosticComplete={model.diagnostic.isComplete}
       />
+
+      <StudentAchievements />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-5 lg:col-span-2">

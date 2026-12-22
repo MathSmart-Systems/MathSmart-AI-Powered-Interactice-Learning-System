@@ -6,7 +6,7 @@ import Link from "next/link";
  * Renders as an accessible, clean card container with a title, description,
  * optional navigation link, and section body.
  */
-export function Section({ id, title, description, link, className = "", children }) {
+export function Section({ id, title, description, link, headerContent, className = "", children }) {
   return (
     <section
       aria-labelledby={id}
@@ -26,6 +26,8 @@ export function Section({ id, title, description, link, className = "", children
             </p>
           ) : null}
         </div>
+
+        {headerContent}
 
         {link ? (
           <Link
