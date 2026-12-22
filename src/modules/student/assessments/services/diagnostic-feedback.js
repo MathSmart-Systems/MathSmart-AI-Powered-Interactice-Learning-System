@@ -102,7 +102,7 @@ export function buildAssessmentFeedbackContext({
         : "";
 
   const mistakeNotice = reviewedMistake
-    ? ` Recorded incorrect answer: question ${JSON.stringify(reviewedMistake.question)}; submitted answer ${JSON.stringify(reviewedMistake.answer)}. Explain the missed rule and one next step without giving the final answer.`
+    ? ` Recorded incorrect answer: question ${JSON.stringify(reviewedMistake.question)}; submitted answer ${JSON.stringify(reviewedMistake.answer)}. Explain why the answer misses the math rule and one next step. Do not assume the learner's method or give the final answer.`
     : "";
   const summary = [
     `Assessment: "${cleanTitle}".`,

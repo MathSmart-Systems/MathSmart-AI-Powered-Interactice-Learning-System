@@ -416,6 +416,16 @@ describe("recent activity", () => {
     );
     assert.equal(new Set(model.activity.items.map((row) => row.id)).size, 2);
   });
+
+  it("gives simultaneous competency records separate keys", () => {
+    const record = { date: "2026-09-09T20:38:50Z", label: "Diagnostic", resource_id: null, title: "Grade 6 diagnostic" };
+    const model = buildDashboardModel({
+      learner: learner(),
+      progress: progress({ recent_activity: [{ ...record, score: 42 }, { ...record, score: 80 }] }),
+      pathItems: [],
+    });
+    assert.equal(new Set(model.activity.items.map((row) => row.id)).size, 2);
+  });
 });
 
 describe("the approved additions", () => {

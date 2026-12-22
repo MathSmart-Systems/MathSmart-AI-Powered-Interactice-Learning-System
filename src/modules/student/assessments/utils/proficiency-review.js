@@ -17,7 +17,7 @@ export function buildProficiencyReview(result) {
   let strength = "Your strengths will appear when your topic scores are available.";
   if (strongest) {
     const evidence = strongest.score != null && strongest.max_score > 0
-      ? `${strongest.score} out of ${strongest.max_score} points`
+      ? `${strongest.score} out of ${strongest.max_score} ${strongest.max_score === 1 ? "point" : "points"}`
       : `${Math.round(strongest.percentage)}%`;
     strength = `${strongest.percentage > 0 ? "Your strongest topic is" : "Your first topic to practice is"} ${strongest.domain} (${evidence}).`;
   }

@@ -207,7 +207,9 @@ function isOpenAssessment(row) {
 
 function toActivity(row, index) {
   return {
-    id: `${row?.resource_id ?? "record"}-${row?.date ?? index}`,
+    // One assessment can contribute several competency records at the same
+    // timestamp; retain each record without giving React duplicate keys.
+    id: `${row?.resource_id ?? "record"}-${row?.date ?? "undated"}-${index}`,
     date: row?.date ?? null,
     label: row?.label ?? "Recorded work",
     title: row?.title ?? null,

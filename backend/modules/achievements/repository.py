@@ -20,7 +20,7 @@ async def learner_progress(db: ActorConnection):
                (p.earned_at is not null) as earned
         from app.own_achievement_progress() p
         join app.achievements a using (achievement_id)
-        order by a.created_at desc, a.achievement_id
+        order by (p.earned_at is null), a.created_at, a.achievement_id
     """)
 
 

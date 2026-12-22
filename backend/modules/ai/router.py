@@ -102,6 +102,8 @@ async def student_feedback(
         instructions=(
             "Speak to a Grade 6 learner. Use the recorded results to pick one skill to "
             "practise and explain what to do. Explain a mistake only if the evidence shows it. "
+            "When a wrong answer is supplied, explain the rule it misses and a next step. "
+            "Never guess the learner's method or give away the final answer. "
             "If no gap is shown, give one way to stretch or check the skill. Skip generic praise."
         ),
     )
