@@ -44,6 +44,8 @@ grant select (achievement_id, name, description, metric, target, icon_type, icon
               icon_path, status, created_by, created_at)
   on app.achievements to authenticated, service_role;
 grant select on app.student_achievements to authenticated, service_role;
+-- The elevated learner purge explicitly removes the learner's earned awards.
+grant delete on app.student_achievements to service_role;
 grant insert (achievement_id, name, description, metric, target, icon_type, icon_key, icon_path)
   on app.achievements to authenticated;
 

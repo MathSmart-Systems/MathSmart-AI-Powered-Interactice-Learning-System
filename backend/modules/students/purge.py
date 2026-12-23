@@ -149,6 +149,7 @@ PURGE_PLAN: tuple[PurgeStep, ...] = (
         "One answer per question per practice attempt.",
     ),
     PurgeStep("activity_attempts", "student_id", "student", "Retained practice attempts."),
+    PurgeStep("student_achievements", "student_id", "student", "Earned achievement history."),
     PurgeStep("competency_progress", "student_id", "student", "Current mastery per competency."),
     PurgeStep("student_module_progress", "student_id", "student", "Module completion."),
     PurgeStep("learning_path_items", "student_id", "student", "The personalised path."),

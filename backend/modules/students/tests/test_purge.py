@@ -345,6 +345,25 @@ async def test_a_response_table_is_deleted_explicitly_not_left_to_a_cascade():
     assert "app.competency_results" in written
 
 
+async def test_earned_achievements_are_counted_and_deleted_before_the_learner_profile():
+    elevated = FakeElevated(counts={"student_achievements": 3})
+    service = a_service(elevated=elevated)
+
+    preview = await service.preview(STUDENT_ID)
+    assert preview["removes"]["student_achievements"] == 3
+    assert "achievements" not in preview["removes"]
+
+    outcome = await purge(service)
+    assert outcome.removed["student_achievements"] == 3
+    deletion = "delete from app.student_achievements where student_id = $1"
+    index = elevated.statements.index(deletion)
+    assert elevated.arguments[index] == (STUDENT_ID,)
+    assert elevated.deletions().index(deletion) < elevated.deletions().index(
+        "delete from app.student_profiles where student_id = $1"
+    )
+    assert not any("delete from app.achievements " in query for query in elevated.deletions())
+
+
 # ---------------------------------------------------------------------------
 # Resuming, and repeating
 # ---------------------------------------------------------------------------
@@ -510,6 +529,9 @@ DELIBERATELY_NOT_PURGED: dict[str, str] = {
     # Its foreign key is (updated_by, updated_by_role) and a check constraint
     # pins that role to 'teacher_admin', so a learner can never own a row here.
     "system_settings": "records which Teacher/Administrator changed a setting, never a learner",
+    # Shared, published definitions can only be authored by a teacher_admin.
+    # The optional creator reference is ON DELETE SET NULL.
+    "achievements": "published definitions remain available to every learner",
 }
 
 
@@ -558,6 +580,26 @@ async def test_the_purge_plan_covers_every_learner_owned_table():
     assert not missing, (
         f"these tables reference a learner but no purge step empties them: {sorted(missing)}"
     )
+
+
+@pytest.mark.integration
+async def test_only_the_elevated_backend_can_delete_earned_achievements():
+    connection = await _local_connection()
+    try:
+        assert await connection.fetchval(
+            "select has_table_privilege('service_role', 'app.student_achievements', 'delete')"
+        )
+        assert not await connection.fetchval(
+            "select has_table_privilege('authenticated', 'app.student_achievements', 'delete')"
+        )
+        assert not await connection.fetchval(
+            "select has_table_privilege('anon', 'app.student_achievements', 'delete')"
+        )
+        assert not await connection.fetchval(
+            "select has_table_privilege('service_role', 'app.achievements', 'delete')"
+        )
+    finally:
+        await connection.close()
 
 
 @pytest.mark.integration
