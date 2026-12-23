@@ -76,9 +76,18 @@ reset role;
 select is((select icon_object_id from app.achievements where achievement_id='aa000000-0000-4000-8000-000000000001'),
           (select id from storage.objects where bucket_id='achievement-icons' and name='aa000000-0000-4000-8000-000000000001.png'),
           'Publication binds the stable Storage object primary key');
-select throws_ok($$delete from storage.objects where bucket_id='achievement-icons'
-  and name='aa000000-0000-4000-8000-000000000001.png'$$,
-  '23503', null, 'A published Storage object is protected against deletion');
+-- Current Storage releases can reject direct SQL deletion before checking
+-- foreign keys. Verify the restrictive object-ID constraint on every release.
+select ok(exists (
+  select 1
+  from pg_constraint c
+  join pg_attribute child on child.attrelid=c.conrelid and child.attname='icon_object_id'
+  join pg_attribute parent on parent.attrelid=c.confrelid and parent.attname='id'
+  where c.conrelid='app.achievements'::regclass
+    and c.confrelid='storage.objects'::regclass
+    and c.contype='f' and c.confdeltype='r'
+    and c.conkey=array[child.attnum] and c.confkey=array[parent.attnum]
+), 'A published Storage object has a restrictive foreign key');
 select is((select count(*) from app.student_achievements where student_id='ab000000-0000-4000-8000-000000000002'
            and achievement_id='aa000000-0000-4000-8000-000000000001'), 1::bigint,
           'Publishing backfills existing evidence immediately');
